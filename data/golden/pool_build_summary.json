@@ -1,0 +1,24 @@
+{
+  "query_count": 55,
+  "retrieval_result_records": 165,
+  "retrievers_present": [
+    "bm25",
+    "dense",
+    "hybrid"
+  ],
+  "top_k_per_retriever": 10,
+  "pooled_query_incident_pairs": 969,
+  "queries_with_pool": 55,
+  "min_pool_depth": 15,
+  "max_pool_depth": 21,
+  "source_case_hits_removed": 0,
+  "missing_query_retriever_pairs": 0,
+  "missing_pairs_examples": [],
+  "annotation_sheet_hides_retriever_identity": true,
+  "candidate_order_shuffled_with_fixed_seed": true,
+  "files": [
+    "annotation_pool.csv",
+    "pool_provenance.jsonl",
+    "pool_excluded_source_leakage.jsonl"
+  ]
+}
