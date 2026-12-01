@@ -1,0 +1,11 @@
+{
+  "total_pooled_pairs": 969,
+  "annotator_A_pairs": 969,
+  "annotator_B_pairs": 275,
+  "annotator_B_sampled_per_query": 5,
+  "queries_covered_by_annotator_B": 55,
+  "all_candidate_pairs_in_B_exist_in_A": true,
+  "retriever_identity_rank_and_score_hidden": true,
+  "candidate_mapping_status_hidden_from_annotators": true,
+  "random_seed": 20261201
+}
