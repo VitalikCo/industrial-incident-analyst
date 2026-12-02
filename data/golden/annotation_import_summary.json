@@ -1,0 +1,9 @@
+{
+  "annotation_pool_rows": 969,
+  "imported_relevance_judgments": 969,
+  "queries_with_any_labels": 55,
+  "queries_with_positive_labels": 55,
+  "queries_human_marked_no_relevant": 0,
+  "unjudged_pool_rows": 0,
+  "relevance_judgments_path": "data/golden/relevance_judgments.jsonl"
+}
