@@ -1,0 +1,24 @@
+{
+  "query_count": 55,
+  "positive_qrel_pairs": 839,
+  "reference_query_incident_pairs": 839,
+  "missing_positive_pairs": 0,
+  "extra_reference_pairs": 0,
+  "unique_reference_incidents": 73,
+  "cause_records": 839,
+  "cause_type_counts": {
+    "documented_cause": 468,
+    "root_cause_and_contributing_factors": 215,
+    "documented_incident_mechanism": 118,
+    "probable_cause": 34,
+    "cause_not_determined": 4
+  },
+  "recommendation_appearances": 8733,
+  "recommendation_records_with_report_page_evidence": 1709,
+  "recommendation_status_snapshot_counts": {
+    "2026-09-16": 8733
+  },
+  "source_case_leakage": 0,
+  "structurally_and_source_valid": true,
+  "errors": []
+}
