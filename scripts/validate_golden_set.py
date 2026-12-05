@@ -232,9 +232,10 @@ def validate(
         "errors": errors,
         "warnings": warnings,
         "notes": [
-            "A seed-only dataset is not yet a final golden set.",
+            "ready_for_evaluation is a structural coverage flag; it does not certify that relevance judgments have been adjudicated or that inter-annotator agreement is high.",
             "nDCG is undefined for queries with no judged relevant incident; report that slice separately.",
-            "The relevance pool is incomplete by design: annotate the union of top-10 BM25/Dense/Hybrid results plus source-known cases.",
+            "The relevance pool is the union of top-10 BM25/Dense/Hybrid results and is not an exhaustive census of all potentially relevant CSB investigations.",
+            "Review data/golden/annotations/annotator_agreement_summary.json and adjudicate disagreements before describing qrels as fully adjudicated gold labels.",
         ],
     }
     return summary

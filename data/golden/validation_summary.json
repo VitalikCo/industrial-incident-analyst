@@ -7,17 +7,16 @@
   "queries_with_positive_relevant_cases": 55,
   "queries_with_no_judged_relevant_case": 0,
   "queries_ready_for_ranking_metrics": 55,
-  "reference_answer_records": 0,
-  "positive_relevance_cases_missing_reference_answers": 839,
+  "reference_answer_records": 55,
+  "positive_relevance_cases_missing_reference_answers": 0,
   "structurally_valid": true,
-  "ready_for_evaluation": false,
+  "ready_for_evaluation": true,
   "errors": [],
-  "warnings": [
-    "Positive relevance judgments without historical reference-answer records: ['Q001/OPTIMA_BELLE_EXPLOSION_AND_FIRE', 'Q001/MFG_CHEMICAL_INC_TOXIC_GAS_RELEASE', 'Q001/BP_AMERICA_TEXAS_CITY_REFINERY_EXPLOSION', 'Q001/PACKAGING_CORPORATION_OF_AMERICA_HOT_WORK_EXPLOSION', 'Q001/THIRD_COAST_INDUSTRIES_PETROLEUM_PRODUCTS_FACILITY_FIRE', 'Q001/BP_AMOCO_THERMAL_DECOMPOSITION_INCIDENT', 'Q001/MOTIVA_ENTERPRISES_SULFURIC_ACID_TANK_EXPLOSION', 'Q001/GIVAUDAN_SENSE_COLOUR_EXPLOSION', 'Q001/UNIVERSAL_FORM_CLAMP_CO_EXPLOSION_AND_FIRE', 'Q001/UNITED_STATES_STEEL_CORPORATION_CLAIRTON_PLANT_COKE_OVEN_EXPLOSION']"
-  ],
+  "warnings": [],
   "notes": [
-    "A seed-only dataset is not yet a final golden set.",
+    "ready_for_evaluation is a structural coverage flag; it does not certify that relevance judgments have been adjudicated or that inter-annotator agreement is high.",
     "nDCG is undefined for queries with no judged relevant incident; report that slice separately.",
-    "The relevance pool is incomplete by design: annotate the union of top-10 BM25/Dense/Hybrid results plus source-known cases."
+    "The relevance pool is the union of top-10 BM25/Dense/Hybrid results and is not an exhaustive census of all potentially relevant CSB investigations.",
+    "Review data/golden/annotations/annotator_agreement_summary.json and adjudicate disagreements before describing qrels as fully adjudicated gold labels."
   ]
 }

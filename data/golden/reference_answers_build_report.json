@@ -1,0 +1,38 @@
+{
+  "created_at_utc": "2026-12-05T10:52:13.283363+00:00",
+  "query_count": 55,
+  "positive_query_incident_pairs_covered": 839,
+  "unique_positive_incidents": 73,
+  "recommendation_selection_policy": "all incident-linked recommendation records; no retrieval-model ranking used to define reference recommendations",
+  "recommendation_records_written": 8733,
+  "recommendation_records_with_report_page_evidence": 1709,
+  "cause_record_type_counts": {
+    "documented_cause": 468,
+    "root_cause_and_contributing_factors": 215,
+    "documented_incident_mechanism": 118,
+    "probable_cause": 34,
+    "cause_not_determined": 4
+  },
+  "recommendation_status_snapshot_date": "2026-09-16",
+  "source_files_sha256": {
+    "data/golden/query_seeds.jsonl": "c74c71d70f96c202face2b87ea691e1d31bc98376cc03c158fe984c4a71c67ac",
+    "data/golden/relevance_judgments.jsonl": "cfe7522d1ae5de4673090c74d676a98d7eea64690a235ad406882c3d1609576d",
+    "data/processed/incident_catalog.jsonl": "e04f7a17df297c65784e50f9fa2ca685a59fed8464355614c1d612fd67f358a7",
+    "data/processed/recommendation_catalog.jsonl": "3fab1cacbd03fd54bea6d7fa49c17f5ead8fd2568656b7f3bf7ebd4dc3ca96bf",
+    "data/processed/chunk_store/pages.jsonl": "937a59877cc8f5273b8fbe0ccc51ec587d87ec9530580dcdc97ab3b588c2be30"
+  },
+  "integrity_checks": {
+    "positive_query_incident_pairs_covered": true,
+    "cause_claims_are_exact_source_page_excerpts": true,
+    "recommendations_linked_to_historical_incident_id": true,
+    "recommendation_ids_resolved_in_frozen_catalog": true,
+    "recommendation_status_snapshot_date": "2026-09-16",
+    "retrieval_outputs_used_to_select_reference_recommendations": false
+  },
+  "notes": [
+    "Reference records are compiled from extracted CSB source pages, the incident catalog, the frozen recommendation catalog, and the existing positive relevance judgments.",
+    "Query text, relevance grades, and BM25/Dense/Hybrid model answers are not changed by this builder.",
+    "The pooled relevant-incident set is the union of the judged BM25/Dense/Hybrid top-10 results; it is not an exhaustive census of all CSB investigations.",
+    "The separate inter-annotator agreement report describes the reliability of the existing relevance grades and should be considered when interpreting retrieval metrics."
+  ]
+}
