@@ -1,0 +1,44 @@
+{
+  "annotator_a_labelled_pairs": 969,
+  "annotator_b_labelled_pairs": 275,
+  "independently_double_labelled_pairs": 275,
+  "pairs_only_in_a": 694,
+  "pairs_only_in_b": 0,
+  "raw_agreement": 0.96,
+  "linear_weighted_cohens_kappa": 0.8505299393060971,
+  "quadratic_weighted_cohens_kappa": 0.8328847990276923,
+  "confusion_matrix_rows_a_cols_b_labels_0_1_2": [
+    [
+      35,
+      0,
+      0
+    ],
+    [
+      9,
+      224,
+      1
+    ],
+    [
+      1,
+      0,
+      5
+    ]
+  ],
+  "grade_distribution_a": {
+    "1": 234,
+    "0": 35,
+    "2": 6
+  },
+  "grade_distribution_b": {
+    "1": 224,
+    "0": 45,
+    "2": 6
+  },
+  "disagreement_count": 11,
+  "disagreement_file": "data/golden/annotations/annotator_disagreements.csv",
+  "notes": [
+    "Weighted kappa is reported because relevance grades 0/1/2 are ordinal.",
+    "Review disagreements only after both annotators have submitted independent labels.",
+    "Do not overwrite the original independent annotation files during adjudication."
+  ]
+}
