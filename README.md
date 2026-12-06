@@ -121,6 +121,10 @@ uv run python scripts/validate_golden_set.py --require-approved-queries --requir
 
 The validators check structural completeness, that every positive qrel has a matching historical-incident reference, that cause quotes exist on the cited page, and that recommendation IDs and status snapshot dates match the frozen catalog. They do not replace semantic review or annotator adjudication. See [docs/golden-set-workflow.md](docs/golden-set-workflow.md) and [docs/golden-set-labeling-guide.md](docs/golden-set-labeling-guide.md).
 
+### Answer-level evaluation with an LLM judge
+
+`scripts/evaluate_answers_llm_judge.py` scores the BM25, Dense and Hybrid answers against the reference answers on three judge metrics: incident relevance, recommendation transferability and evidence grounding. The judge returns discrete labels only; every mean and rate is computed by the script. Results are written to `runs/evaluation/llm_judge_scores.jsonl` and `runs/evaluation/llm_judge_summary.json`. See [docs/llm-as-a-judge.md](docs/llm-as-a-judge.md).
+
 ## Document Parsing and chunk store
 
 The Document Parsing stage creates page-, section- and chunk-level records from the English documents currently enabled for retrieval. It uses PyMuPDF text extraction and table detection by default; an optional Tesseract fallback can OCR pages with a nearly empty text layer.

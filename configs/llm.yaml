@@ -14,3 +14,14 @@ llm:
   timeout_seconds: 180
   max_retries: 3
   enable_thinking: false
+# Judge configuration for scripts/evaluate_answers_llm_judge.py.
+# Environment variables: JUDGE_BASE_URL, JUDGE_MODEL, JUDGE_API_KEY.
+llm_as_a_judge:
+  base_url: ""
+  model: ""
+  api_key: ""
+  enable_thinking: false
+  temperature: 0.0
+  max_tokens: 8000
+  timeout_seconds: 180
+  max_retries: 3
