@@ -57,7 +57,8 @@ class LLMClient:
     """Thin wrapper around an OpenAI-compatible chat completions endpoint.
 
     Configuration resolution order: constructor argument > environment variable
-    (``LLM_BASE_URL``, ``LLM_MODEL``, ``LLM_API_KEY``) > ``configs/llm.yaml``.
+    (``{env_prefix}_BASE_URL``, ``{env_prefix}_MODEL``, ``{env_prefix}_API_KEY``)
+    > the ``config_section`` block of ``configs/llm.yaml``.
     """
 
     def __init__(
@@ -66,18 +67,30 @@ class LLMClient:
         model: str | None = None,
         api_key: str | None = None,
         config_path: Path = DEFAULT_CONFIG,
+        config_section: str = "llm",
+        env_prefix: str = "LLM",
+        default_temperature: float = 0.2,
+        default_max_tokens: int = 3000,
     ) -> None:
-        config = self._load_config(config_path)
-        self.base_url = base_url or os.environ.get("LLM_BASE_URL") or config.get("base_url") or ""
-        self.model = model or os.environ.get("LLM_MODEL") or config.get("model") or ""
-        self.api_key = api_key or os.environ.get("LLM_API_KEY") or config.get("api_key") or "not-needed"
+        config = self._load_config(config_path, config_section)
+        self.base_url = (
+            base_url or os.environ.get(f"{env_prefix}_BASE_URL") or config.get("base_url") or ""
+        )
+        self.model = model or os.environ.get(f"{env_prefix}_MODEL") or config.get("model") or ""
+        self.api_key = (
+            api_key
+            or os.environ.get(f"{env_prefix}_API_KEY")
+            or config.get("api_key")
+            or "not-needed"
+        )
         if not self.base_url or not self.model:
             raise ValueError(
-                "LLM endpoint is not configured. Set the LLM_BASE_URL and LLM_MODEL "
-                "environment variables (or pass --base-url/--model to run_answers.py)."
+                "LLM endpoint is not configured. Set the "
+                f"{env_prefix}_BASE_URL and {env_prefix}_MODEL environment variables "
+                f"(or fill the '{config_section}' section of {config_path})."
             )
-        self.temperature = float(config.get("temperature", 0.2))
-        self.max_tokens = int(config.get("max_tokens", 3000))
+        self.temperature = float(config.get("temperature", default_temperature))
+        self.max_tokens = int(config.get("max_tokens", default_max_tokens))
         self.timeout_seconds = float(config.get("timeout_seconds", 180))
         self.max_retries = int(config.get("max_retries", 3))
         self.enable_thinking = bool(config.get("enable_thinking", False))
@@ -88,12 +101,12 @@ class LLMClient:
         )
 
     @staticmethod
-    def _load_config(config_path: Path) -> dict[str, Any]:
+    def _load_config(config_path: Path, section: str = "llm") -> dict[str, Any]:
         if not Path(config_path).is_file():
             return {}
         with Path(config_path).open("r", encoding="utf-8") as stream:
             data = yaml.safe_load(stream) or {}
-        return (data.get("llm") or {}) if isinstance(data, dict) else {}
+        return (data.get(section) or {}) if isinstance(data, dict) else {}
 
     def chat_json(self, system: str, user: str) -> dict[str, Any]:
         """Call the chat completions endpoint and return a parsed JSON object."""
@@ -121,3 +134,31 @@ class LLMClient:
                 if attempt < self.max_retries - 1:
                     time.sleep(2**attempt)
         raise RuntimeError(f"LLM request failed after {self.max_retries} attempts: {last_error}") from last_error
+
+
+class JudgeClient(LLMClient):
+    """LLM client for the ``llm_as_a_judge`` section of ``configs/llm.yaml``.
+
+    Defaults differ from the answer pipeline: temperature 0.0 for reproducible
+    scoring and a much larger output budget, because reasoning models such as
+    gpt-oss-120b spend most of their completion tokens on hidden reasoning and
+    return empty content when the budget runs out.
+    """
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        model: str | None = None,
+        api_key: str | None = None,
+        config_path: Path = DEFAULT_CONFIG,
+    ) -> None:
+        super().__init__(
+            base_url=base_url,
+            model=model,
+            api_key=api_key,
+            config_path=config_path,
+            config_section="llm_as_a_judge",
+            env_prefix="JUDGE",
+            default_temperature=0.0,
+            default_max_tokens=8000,
+        )

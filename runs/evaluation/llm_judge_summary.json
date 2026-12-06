@@ -1,0 +1,71 @@
+{
+  "generated_at_utc": "2026-12-06T17:11:54.633436+00:00",
+  "query_count": 55,
+  "metrics": {
+    "incident_relevance": {
+      "bm25": {
+        "mean_grade": 1.4583333333333333,
+        "n_incidents": 264,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_grade": 1.4291666666666667,
+        "n_incidents": 240,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_grade": 1.4274809160305344,
+        "n_incidents": 262,
+        "n_queries": 55
+      }
+    },
+    "recommendation_transferability": {
+      "bm25": {
+        "mean_transferability": 1.3584905660377358,
+        "topic_faithful_rate": 0.9958071278825996,
+        "n_recommendations": 477,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_transferability": 1.3181818181818181,
+        "topic_faithful_rate": 0.9977272727272727,
+        "n_recommendations": 440,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_transferability": 1.3612334801762114,
+        "topic_faithful_rate": 0.9977973568281938,
+        "n_recommendations": 454,
+        "n_queries": 55
+      }
+    },
+    "evidence_grounding": {
+      "bm25": {
+        "mean_grounding": 1.5134099616858236,
+        "unsupported_claim_rate": 0.10863509749303621,
+        "n_incidents": 261,
+        "n_claims": 1077,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_grounding": 1.5523012552301256,
+        "unsupported_claim_rate": 0.10714285714285714,
+        "n_incidents": 239,
+        "n_claims": 980,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_grounding": 1.626923076923077,
+        "unsupported_claim_rate": 0.07917059377945335,
+        "n_incidents": 260,
+        "n_claims": 1061,
+        "n_queries": 55
+      }
+    }
+  },
+  "failed_calls": {
+    "bm25": 0,
+    "dense": 0,
+    "hybrid": 0
+  }
+}
