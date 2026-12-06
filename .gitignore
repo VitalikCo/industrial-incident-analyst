@@ -23,3 +23,5 @@ docs/retrieval-schemas.md
 !data/processed/document_catalog.jsonl
 !data/processed/document_catalog.csv
 !data/processed/document_classification_candidates.csv
+
+.vscode
