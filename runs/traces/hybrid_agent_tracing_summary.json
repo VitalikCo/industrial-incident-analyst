@@ -1,0 +1,146 @@
+{
+  "calls": 165,
+  "failed_calls": 0,
+  "calls_without_usage": 0,
+  "latency_ms": {
+    "total": 4925700.8,
+    "mean": 29852.7,
+    "p50": 6452.2,
+    "p95": 95702.2,
+    "max": 173297.0
+  },
+  "tokens": {
+    "prompt": 3579251,
+    "completion": 40699,
+    "cached": 0,
+    "total": 3619950
+  },
+  "cost": 0.0,
+  "currency": "RUB",
+  "all_pricing_known": true,
+  "unknown_pricing_models": [],
+  "by_operation": {
+    "chat": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 367253.7,
+        "mean": 6677.3,
+        "p50": 6452.2,
+        "p95": 9559.7,
+        "max": 11476.3
+      },
+      "tokens": {
+        "prompt": 247598,
+        "completion": 40699,
+        "cached": 0,
+        "total": 288297
+      },
+      "cost": 0.0
+    },
+    "embeddings": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 22229.7,
+        "mean": 404.2,
+        "p50": 427.1,
+        "p95": 436.7,
+        "max": 690.3
+      },
+      "tokens": {
+        "prompt": 5594,
+        "completion": 0,
+        "cached": 0,
+        "total": 5594
+      },
+      "cost": 0.0
+    },
+    "rerank": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 4536217.5,
+        "mean": 82476.7,
+        "p50": 77608.2,
+        "p95": 116711.2,
+        "max": 173297.0
+      },
+      "tokens": {
+        "prompt": 3326059,
+        "completion": 0,
+        "cached": 0,
+        "total": 3326059
+      },
+      "cost": 0.0
+    }
+  },
+  "by_model": {
+    "BAAI/bge-reranker-v2-m3": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 4536217.5,
+        "mean": 82476.7,
+        "p50": 77608.2,
+        "p95": 116711.2,
+        "max": 173297.0
+      },
+      "tokens": {
+        "prompt": 3326059,
+        "completion": 0,
+        "cached": 0,
+        "total": 3326059
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    },
+    "bge-m3": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 22229.7,
+        "mean": 404.2,
+        "p50": 427.1,
+        "p95": 436.7,
+        "max": 690.3
+      },
+      "tokens": {
+        "prompt": 5594,
+        "completion": 0,
+        "cached": 0,
+        "total": 5594
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    },
+    "qwen3.8-27b": {
+      "calls": 55,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 367253.7,
+        "mean": 6677.3,
+        "p50": 6452.2,
+        "p95": 9559.7,
+        "max": 11476.3
+      },
+      "tokens": {
+        "prompt": 247598,
+        "completion": 40699,
+        "cached": 0,
+        "total": 288297
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    }
+  }
+}

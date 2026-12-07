@@ -11,6 +11,8 @@ from typing import Any
 import yaml
 from openai import OpenAI
 
+from .tracing import ModelTracer, get_tracer
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = ROOT / "configs/llm.yaml"
 
@@ -71,6 +73,7 @@ class LLMClient:
         env_prefix: str = "LLM",
         default_temperature: float = 0.2,
         default_max_tokens: int = 3000,
+        tracer: ModelTracer | None = None,
     ) -> None:
         config = self._load_config(config_path, config_section)
         self.base_url = (
@@ -94,6 +97,8 @@ class LLMClient:
         self.timeout_seconds = float(config.get("timeout_seconds", 180))
         self.max_retries = int(config.get("max_retries", 3))
         self.enable_thinking = bool(config.get("enable_thinking", False))
+        # Every chat call is traced: latency, provider token usage and cost.
+        self.tracer = tracer if tracer is not None else get_tracer()
         self._client = OpenAI(
             base_url=self.base_url,
             api_key=self.api_key,
@@ -109,7 +114,13 @@ class LLMClient:
         return (data.get(section) or {}) if isinstance(data, dict) else {}
 
     def chat_json(self, system: str, user: str) -> dict[str, Any]:
-        """Call the chat completions endpoint and return a parsed JSON object."""
+        """Call the chat completions endpoint and return a parsed JSON object.
+
+        Each HTTP attempt is traced separately, so a retried call appears as
+        several records with ``attempt`` 1, 2, ... rather than one inflated
+        latency. JSON extraction happens outside the span: a malformed reply is
+        a parsing failure, not a slow model call.
+        """
         last_error: Exception | None = None
         for attempt in range(self.max_retries):
             try:
@@ -126,8 +137,26 @@ class LLMClient:
                     # Qwen3 "thinking" models can spend the whole output budget on reasoning
                     # and return an empty content; vLLM disables it per request.
                     request_options["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
-                response = self._client.chat.completions.create(**request_options)
-                content = response.choices[0].message.content or ""
+                with self.tracer.model_call(
+                    "chat",
+                    model=self.model,
+                    base_url=self.base_url,
+                    attempt=attempt + 1,
+                    input_items=2,
+                    input_chars=len(system) + len(user),
+                ) as span:
+                    span.add_details(
+                        max_tokens=self.max_tokens,
+                        temperature=self.temperature,
+                        enable_thinking=self.enable_thinking,
+                    )
+                    response = self._client.chat.completions.create(**request_options)
+                    span.record_usage(getattr(response, "usage", None))
+                    span.add_details(
+                        response_model=getattr(response, "model", None),
+                        finish_reason=getattr(response.choices[0], "finish_reason", None),
+                    )
+                    content = response.choices[0].message.content or ""
                 return _extract_json(content)
             except Exception as exc:  # noqa: BLE001 - retry any transient failure
                 last_error = exc
@@ -151,6 +180,7 @@ class JudgeClient(LLMClient):
         model: str | None = None,
         api_key: str | None = None,
         config_path: Path = DEFAULT_CONFIG,
+        tracer: ModelTracer | None = None,
     ) -> None:
         super().__init__(
             base_url=base_url,
@@ -161,4 +191,5 @@ class JudgeClient(LLMClient):
             env_prefix="JUDGE",
             default_temperature=0.0,
             default_max_tokens=8000,
+            tracer=tracer,
         )

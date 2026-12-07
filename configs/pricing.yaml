@@ -1,0 +1,37 @@
+# Token prices used by scripts/retrieval/tracing.py to report model-call cost.
+#
+# Prices are per 1M tokens in `currency`. A model that is not listed here is
+# billed at the `default` block (0.0) and its trace rows carry
+# "pricing_known": false, so a missing price is visible rather than silently
+# treated as free.
+#
+# Which models are paid:
+#   llm          qwen3.8-27b             internal endpoint, free for this project
+#   embeddings   bge-m3                  local Ollama
+#   reranker     BAAI/bge-reranker-v2-m3 local service on :7997
+#   judge        openai/gpt-oss-120b     paid model provider
+#
+# The judge price list is: 2.85 RUB / 1M input, 17.77 RUB / 1M output,
+# 2.85 RUB / 1M cached-input read.
+currency: RUB
+models:
+  openai/gpt-oss-120b:
+    input_per_1m: 2.85
+    output_per_1m: 17.77
+    cached_input_per_1m: 2.85
+  qwen3.8-27b:
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    cached_input_per_1m: 0.0
+  bge-m3:
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    cached_input_per_1m: 0.0
+  BAAI/bge-reranker-v2-m3:
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    cached_input_per_1m: 0.0
+default:
+  input_per_1m: 0.0
+  output_per_1m: 0.0
+  cached_input_per_1m: 0.0

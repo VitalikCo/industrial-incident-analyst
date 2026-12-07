@@ -25,6 +25,8 @@ from openai import OpenAI
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qdrant_models
 
+from .tracing import ModelTracer, get_tracer
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = ROOT / "configs/embeddings.yaml"
 
@@ -51,6 +53,7 @@ class Embedder:
         model: str | None = None,
         api_key: str | None = None,
         config_path: Path = DEFAULT_CONFIG,
+        tracer: ModelTracer | None = None,
     ) -> None:
         config = self._load_config(config_path)
         self.base_url = (
@@ -68,6 +71,8 @@ class Embedder:
                 "OLLAMA_MODEL environment variables (or pass --base-url/--model to "
                 "scripts/embed_chunks.py)."
             )
+        # The local embedding service reports usage.prompt_tokens per batch.
+        self.tracer = tracer if tracer is not None else get_tracer()
         self._client = OpenAI(base_url=self.base_url, api_key=self.api_key)
 
     @staticmethod
@@ -79,11 +84,25 @@ class Embedder:
         return (data.get("embeddings") or {}) if isinstance(data, dict) else {}
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Return one dense vector per input text, in the same order."""
+        """Return one dense vector per input text, in the same order.
+
+        The call is traced: latency, the ``usage.prompt_tokens`` reported by the
+        service for the whole batch, and cost (0 for the local model). A batch
+        is one span, so ``input_items`` is the number of texts embedded.
+        """
         if not texts:
             return []
-        response = self._client.embeddings.create(model=self.model, input=texts)
-        ordered = sorted(response.data, key=lambda item: item.index)
+        with self.tracer.model_call(
+            "embeddings",
+            model=self.model,
+            base_url=self.base_url,
+            input_items=len(texts),
+            input_chars=sum(len(text) for text in texts),
+        ) as span:
+            response = self._client.embeddings.create(model=self.model, input=texts)
+            span.record_usage(getattr(response, "usage", None))
+            span.add_details(response_model=getattr(response, "model", None))
+            ordered = sorted(response.data, key=lambda item: item.index)
         return [list(item.embedding) for item in ordered]
 
 

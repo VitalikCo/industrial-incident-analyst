@@ -608,6 +608,8 @@ def _run_main(
         "argv",
         [
             "evaluate_answers_llm_judge.py",
+            "--agent",
+            "no",
             "--answers-dir",
             str(paths["answers_dir"]),
             "--reference",

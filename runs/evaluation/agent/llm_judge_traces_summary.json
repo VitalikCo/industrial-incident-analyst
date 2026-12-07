@@ -1,0 +1,66 @@
+{
+  "calls": 503,
+  "failed_calls": 0,
+  "calls_without_usage": 0,
+  "latency_ms": {
+    "total": 3782392.2,
+    "mean": 7519.7,
+    "p50": 6757.9,
+    "p95": 15176.5,
+    "max": 26360.6
+  },
+  "tokens": {
+    "prompt": 1297990,
+    "completion": 829428,
+    "cached": 157540,
+    "total": 2127418
+  },
+  "cost": 18.438207,
+  "currency": "RUB",
+  "all_pricing_known": true,
+  "unknown_pricing_models": [],
+  "by_operation": {
+    "chat": {
+      "calls": 503,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 3782392.2,
+        "mean": 7519.7,
+        "p50": 6757.9,
+        "p95": 15176.5,
+        "max": 26360.6
+      },
+      "tokens": {
+        "prompt": 1297990,
+        "completion": 829428,
+        "cached": 157540,
+        "total": 2127418
+      },
+      "cost": 18.438207
+    }
+  },
+  "by_model": {
+    "openai/gpt-oss-120b": {
+      "calls": 503,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 3782392.2,
+        "mean": 7519.7,
+        "p50": 6757.9,
+        "p95": 15176.5,
+        "max": 26360.6
+      },
+      "tokens": {
+        "prompt": 1297990,
+        "completion": 829428,
+        "cached": 157540,
+        "total": 2127418
+      },
+      "cost": 18.438207,
+      "currency": "RUB",
+      "pricing_known": true
+    }
+  }
+}

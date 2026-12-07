@@ -10,6 +10,19 @@ MAX_MATCH_REASON_CHARS = 1_500
 MAX_CITATIONS_PER_INCIDENT = 8
 MAX_LIMITATIONS = 20
 MAX_LIMITATION_CHARS = 500
+MAX_CITATION_PAGE_SPAN = 50
+
+# A citation must resolve to a page returned by the search tool. The optional
+# parentheses hold a human-readable section label taken from a PDF outline, which
+# is noisy (upper case, sentence fragments, abbreviations) and therefore compared
+# after normalization rather than byte-for-byte.
+_CITATION_RE = re.compile(
+    r"^\s*(?P<document>[A-Za-z0-9][A-Za-z0-9_.-]*)\s+p{1,2}\.\s*(?P<page>\d+)"
+    r"(?:\s*[-\u2013]\s*(?P<page_end>\d+))?"
+    r"(?:\s*\((?P<section>.*)\))?\s*$",
+    re.DOTALL,
+)
+_SECTION_LABEL_PREFIX_RE = re.compile(r"^\s*sections?\s*:\s*", re.IGNORECASE)
 
 _INJECTION_PATTERNS = (
     re.compile(r"\bignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+instructions?\b", re.I),
@@ -110,23 +123,115 @@ def verify_excluded_recommendations(exclusion: Any, recommendations_by_incident:
                 raise SecurityViolation("A recommendation belonging to the excluded source case appeared in the answer context.")
 
 
-def _allowed_citations(hit: dict[str, Any], recommendations: list[dict[str, Any]]) -> set[str]:
-    allowed: set[str] = set()
-    for chunk in hit.get("evidence_chunks", []) or []:
-        document_id = str(chunk.get("document_id", ""))
-        page = chunk.get("page_start")
-        if document_id and isinstance(page, int) and page >= 1:
-            base = f"{document_id} p.{page}"
-            allowed.add(base)
-            section_path = chunk.get("section_path") or []
-            if section_path:
-                allowed.add(f"{base} ({' / '.join(str(x) for x in section_path)})")
-    for recommendation in recommendations:
-        rec_id = str(recommendation.get("recommendation_id", ""))
-        if rec_id:
-            allowed.add(rec_id)
-            allowed.add(f"CSB Recommendation {rec_id}")
+def _normalize_section_label(text: str) -> str:
+    """Normalize a display-only section label for tolerant comparison."""
+    value = str(text or "").strip()
+    # Labels arrive as ``section: "..."`` or with the whole value quoted, so
+    # remove quotes and the ``section:`` prefix in either order.
+    for _ in range(2):
+        value = value.strip().strip("\"'`“”‘’").strip()
+        value = _SECTION_LABEL_PREFIX_RE.sub("", value).strip()
+    value = value.rstrip(".…").strip()
+    return " ".join(value.casefold().split())
+
+
+def _section_matches(claimed: str, allowed: str) -> bool:
+    claimed_normalized = _normalize_section_label(claimed)
+    if not claimed_normalized:
+        return False
+    allowed_normalized = _normalize_section_label(allowed)
+    if not allowed_normalized:
+        return True
+    return (
+        claimed_normalized == allowed_normalized
+        or allowed_normalized.startswith(claimed_normalized)
+        or claimed_normalized.startswith(allowed_normalized)
+    )
+
+
+def _parse_citation_details(value: str) -> tuple[str, int, int, str | None] | None:
+    match = _CITATION_RE.match(str(value or ""))
+    if match is None:
+        return None
+    document_id = match.group("document").strip().upper()
+    try:
+        start = int(match.group("page"))
+        end = int(match.group("page_end") or start)
+    except ValueError:  # pragma: no cover - the regex already guarantees digits
+        return None
+    if start < 1 or end < start or end - start >= MAX_CITATION_PAGE_SPAN:
+        return None
+    return document_id, start, end, match.group("section")
+
+
+def parse_citation(citation: str) -> tuple[str, int, int] | None:
+    """Split a citation into ``(document_id, first_page, last_page)``."""
+    parsed = _parse_citation_details(citation)
+    if parsed is None:
+        return None
+    document_id, start, end, _ = parsed
+    return document_id, start, end
+
+
+def allowed_citation_pages(hits: list[dict[str, Any]]) -> dict[tuple[str, int], set[str]]:
+    """Map every tool-returned ``(document, page)`` pair to its section labels."""
+    allowed: dict[tuple[str, int], set[str]] = {}
+    for hit in hits:
+        for chunk in hit.get("evidence_chunks", []) or []:
+            chunk_data = _as_dict(chunk)
+            document_id = str(chunk_data.get("document_id", "")).strip()
+            start = chunk_data.get("page_start")
+            end = chunk_data.get("page_end")
+            if not document_id or not isinstance(start, int) or start < 1:
+                continue
+            last = end if isinstance(end, int) and end >= start else start
+            last = min(last, start + MAX_CITATION_PAGE_SPAN - 1)
+            section = " / ".join(str(part) for part in (chunk_data.get("section_path") or []))
+            for page in range(start, last + 1):
+                allowed.setdefault((document_id.upper(), page), set()).add(section)
     return allowed
+
+
+def _recommendation_citation_forms(recommendation_ids: set[str]) -> set[str]:
+    forms: set[str] = set()
+    for recommendation_id in recommendation_ids:
+        value = str(recommendation_id or "").strip()
+        if value:
+            forms.add(value.casefold())
+            forms.add(f"csb recommendation {value}".casefold())
+    return forms
+
+
+def citation_is_allowed(
+    citation: str,
+    allowed_pages: dict[tuple[str, int], set[str]],
+    recommendation_ids: set[str],
+) -> bool:
+    """Return True when a citation resolves to a tool-returned page or recommendation.
+
+    The page part is the provenance claim that matters: it must belong to a chunk
+    the tool returned. Section labels are display-only metadata from the PDF
+    outline, so a case-insensitive, whitespace-normalized abbreviation of a known
+    label is accepted, but an invented label for a known page is not.
+    """
+    value = str(citation or "").strip()
+    if not value:
+        return False
+    if value.casefold() in _recommendation_citation_forms(recommendation_ids):
+        return True
+    parsed = _parse_citation_details(value)
+    if parsed is None:
+        return False
+    document_id, start, end, section = parsed
+    for page in range(start, end + 1):
+        if (document_id, page) not in allowed_pages:
+            return False
+    if section is not None:
+        for page in range(start, end + 1):
+            sections = {label for label in allowed_pages[(document_id, page)] if label}
+            if sections and not any(_section_matches(section, label) for label in sections):
+                return False
+    return True
 
 
 def validate_answer_security(
@@ -137,7 +242,7 @@ def validate_answer_security(
     top_k: int,
     recommendations_per_incident: int,
 ) -> None:
-    """Validate LLM output against tool-returned IDs, exact citations and hard limits."""
+    """Validate LLM output against tool-returned IDs, pages and hard limits."""
     if not isinstance(raw_answer, dict):
         raise SecurityViolation("LLM output must be a JSON object.")
     expected_keys = {"similar_incidents", "limitations", "abstained"}
@@ -164,13 +269,17 @@ def validate_answer_security(
     if any(not isinstance(item, str) or len(item) > MAX_LIMITATION_CHARS for item in limitations):
         raise SecurityViolation("A limitation is not text or exceeds the safety length limit.")
 
-    allowed_hits = {str(hit.get("title", "")): hit for hit in hits}
+    hits_by_title: dict[str, list[dict[str, Any]]] = {}
+    for hit in hits:
+        hit_title = str(hit.get("title", ""))
+        if hit_title:
+            hits_by_title.setdefault(hit_title, []).append(hit)
     seen_incidents: set[str] = set()
     for similar in similar_incidents:
         if not isinstance(similar, dict):
             raise SecurityViolation("A similar incident entry must be an object.")
         title = similar.get("incident")
-        if not isinstance(title, str) or title not in allowed_hits:
+        if not isinstance(title, str) or title not in hits_by_title:
             raise SecurityViolation("LLM returned an incident title not supplied by retrieval.")
         if title in seen_incidents:
             raise SecurityViolation("LLM returned a duplicate historical incident.")
@@ -178,10 +287,17 @@ def validate_answer_security(
         if not isinstance(similar.get("match_reason"), str) or len(similar["match_reason"]) > MAX_MATCH_REASON_CHARS:
             raise SecurityViolation("The incident match_reason is missing or exceeds its safety length limit.")
 
-        hit = allowed_hits[title]
-        incident_id = str(hit.get("incident_id", ""))
-        allowed_recommendations = recommendations_by_incident.get(incident_id, [])
-        allowed_rec_ids = {str(x.get("recommendation_id", "")) for x in allowed_recommendations}
+        # Several catalog incidents can share a title. Group them so a page or
+        # recommendation returned for any same-titled hit is accepted.
+        matched_hits = hits_by_title[title]
+        allowed_recommendations = [
+            recommendation
+            for hit in matched_hits
+            for recommendation in recommendations_by_incident.get(str(hit.get("incident_id", "")), [])
+        ]
+        allowed_rec_ids = {
+            str(x.get("recommendation_id", "")) for x in allowed_recommendations
+        }
         selected_recommendations = similar.get("related_recommendations")
         if not isinstance(selected_recommendations, list) or len(selected_recommendations) > recommendations_per_incident:
             raise SecurityViolation("LLM returned an invalid number of recommendations.")
@@ -199,7 +315,7 @@ def validate_answer_security(
             raise SecurityViolation("Each returned incident must have 1–8 evidence citations.")
         if any(not isinstance(citation, str) or len(citation) > 300 for citation in citations):
             raise SecurityViolation("An evidence citation is invalid or too long.")
-        allowed = _allowed_citations(hit, allowed_recommendations)
+        allowed_pages = allowed_citation_pages(matched_hits)
         for citation in citations:
-            if citation not in allowed:
+            if not citation_is_allowed(citation, allowed_pages, allowed_rec_ids):
                 raise SecurityViolation(f"Citation is not an exact source page or recommendation returned by tools: {citation[:120]}")

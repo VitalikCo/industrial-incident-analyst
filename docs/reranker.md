@@ -45,6 +45,11 @@ results = client.rerank("query text", ["doc 1", "doc 2", ...])
 It retries transient failures with exponential backoff (`max_retries`, default
 3) and raises `RuntimeError` if the service stays unavailable.
 
+The service reports `"usage": {"prompt_tokens": N, "total_tokens": N}` covering
+the query plus every document. That figure is captured by the tracer, so every
+rerank call is recorded with its latency and token count (cost 0, local model).
+See [observability.md](observability.md).
+
 Performance notes:
 - The first request after the service starts can take minutes while the model
   loads (cold start). The default `timeout_seconds` is 600 to absorb this.

@@ -122,6 +122,95 @@ def test_fabricated_page_number_is_rejected() -> None:
         validate(value)
 
 
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "CSB-0001 p.2",
+        "CSB-0001 p.2 (Findings)",
+        "csb-0001 p.2",
+        'CSB-0001 p.2 (section: "Findings")',
+        'CSB-0001 p.2 ("section: Findings")',
+        "CSB-0001 p.2 (Findi...)",
+        "CSB-0001 p.2 (FINDINGS)",
+        "CSB Recommendation 2024-01-I-TX-R1",
+        "2024-01-I-TX-R1",
+    ],
+)
+def test_tool_grounded_citation_forms_are_accepted(citation: str) -> None:
+    value = answer()
+    value["similar_incidents"][0]["evidence_sources"] = [citation]
+    validate(value)
+
+
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "CSB-0001 p.999",
+        "CSB-9999 p.2",
+        "CSB-0001",
+        "CSB-0001 p.0",
+        "CSB-0001 p.2 (Safety Issues)",
+        "CSB-0001 p.2 (section: \"\")",
+        "CSB-0001 p.2-3",
+        "2099-99-I-XX-R99",
+    ],
+)
+def test_ungrounded_citation_forms_are_rejected(citation: str) -> None:
+    value = answer()
+    value["similar_incidents"][0]["evidence_sources"] = [citation]
+    with pytest.raises(SecurityViolation):
+        validate(value)
+
+
+def test_page_inside_returned_chunk_range_is_accepted() -> None:
+    hit = {
+        "incident_id": "INC-1",
+        "title": "Example CSB Incident",
+        "evidence_chunks": [
+            {"document_id": "CSB-0001", "page_start": 2, "page_end": 4, "section_path": ["Findings"]}
+        ],
+    }
+    value = answer()
+    value["similar_incidents"][0]["evidence_sources"] = ["CSB-0001 pp.3-4 (Findings)"]
+    validate_answer_security(
+        value, [hit], {"INC-1": RECS}, top_k=5, recommendations_per_incident=3
+    )
+
+
+def test_same_title_hits_are_grouped_for_evidence_checks() -> None:
+    first = {
+        "incident_id": "INC-1",
+        "title": "Shared Title",
+        "evidence_chunks": [
+            {"document_id": "CSB-0001", "page_start": 2, "section_path": ["Findings"]}
+        ],
+    }
+    second = {
+        "incident_id": "INC-2",
+        "title": "Shared Title",
+        "evidence_chunks": [
+            {"document_id": "CSB-0002", "page_start": 5, "section_path": ["Background"]}
+        ],
+    }
+    value = {
+        "similar_incidents": [{
+            "incident": "Shared Title",
+            "match_reason": "Both incidents share the same loss-of-containment mechanism.",
+            "related_recommendations": [{"id": "REC-B", "topic": "Shared recommendation"}],
+            "evidence_sources": ["CSB-0002 p.5 (Background)"],
+        }],
+        "limitations": [],
+        "abstained": False,
+    }
+    validate_answer_security(
+        value,
+        [first, second],
+        {"INC-1": [{"recommendation_id": "REC-A"}], "INC-2": [{"recommendation_id": "REC-B"}]},
+        top_k=5,
+        recommendations_per_incident=3,
+    )
+
+
 def test_unretrieved_incident_is_rejected() -> None:
     value = answer()
     value["similar_incidents"][0]["incident"] = "Invented CSB Incident"

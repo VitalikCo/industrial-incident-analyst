@@ -1,0 +1,339 @@
+{
+  "generated_at_utc": "2026-12-07T17:54:15.846728+00:00",
+  "query_count": 55,
+  "metrics": {
+    "incident_relevance": {
+      "bm25": {
+        "mean_grade": 1.5375722543352601,
+        "n_incidents": 173,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_grade": 1.478527607361963,
+        "n_incidents": 163,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_grade": 1.5485714285714285,
+        "n_incidents": 175,
+        "n_queries": 55
+      }
+    },
+    "recommendation_transferability": {
+      "bm25": {
+        "mean_transferability": 1.3258064516129033,
+        "topic_faithful_rate": 0.9967741935483871,
+        "n_recommendations": 310,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_transferability": 1.2647058823529411,
+        "topic_faithful_rate": 0.9967320261437909,
+        "n_recommendations": 306,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_transferability": 1.32398753894081,
+        "topic_faithful_rate": 1.0,
+        "n_recommendations": 321,
+        "n_queries": 55
+      }
+    },
+    "evidence_grounding": {
+      "bm25": {
+        "mean_grounding": 1.5895953757225434,
+        "unsupported_claim_rate": 0.09278350515463918,
+        "n_incidents": 173,
+        "n_claims": 679,
+        "n_queries": 55
+      },
+      "dense": {
+        "mean_grounding": 1.5766871165644172,
+        "unsupported_claim_rate": 0.06540697674418605,
+        "n_incidents": 163,
+        "n_claims": 688,
+        "n_queries": 55
+      },
+      "hybrid": {
+        "mean_grounding": 1.5657142857142856,
+        "unsupported_claim_rate": 0.08916323731138547,
+        "n_incidents": 175,
+        "n_claims": 729,
+        "n_queries": 55
+      }
+    }
+  },
+  "failed_calls": {
+    "bm25": 0,
+    "dense": 0,
+    "hybrid": 0
+  },
+  "tracing": {
+    "calls": 503,
+    "failed_calls": 0,
+    "calls_without_usage": 0,
+    "latency_ms": {
+      "total": 3782392.2,
+      "mean": 7519.7,
+      "p50": 6757.9,
+      "p95": 15176.5,
+      "max": 26360.6
+    },
+    "tokens": {
+      "prompt": 1297990,
+      "completion": 829428,
+      "cached": 157540,
+      "total": 2127418
+    },
+    "cost": 18.438207,
+    "currency": "RUB",
+    "all_pricing_known": true,
+    "unknown_pricing_models": [],
+    "by_operation": {
+      "chat": {
+        "calls": 503,
+        "failed_calls": 0,
+        "calls_without_usage": 0,
+        "latency_ms": {
+          "total": 3782392.2,
+          "mean": 7519.7,
+          "p50": 6757.9,
+          "p95": 15176.5,
+          "max": 26360.6
+        },
+        "tokens": {
+          "prompt": 1297990,
+          "completion": 829428,
+          "cached": 157540,
+          "total": 2127418
+        },
+        "cost": 18.438207
+      }
+    },
+    "by_model": {
+      "openai/gpt-oss-120b": {
+        "calls": 503,
+        "failed_calls": 0,
+        "calls_without_usage": 0,
+        "latency_ms": {
+          "total": 3782392.2,
+          "mean": 7519.7,
+          "p50": 6757.9,
+          "p95": 15176.5,
+          "max": 26360.6
+        },
+        "tokens": {
+          "prompt": 1297990,
+          "completion": 829428,
+          "cached": 157540,
+          "total": 2127418
+        },
+        "cost": 18.438207,
+        "currency": "RUB",
+        "pricing_known": true
+      }
+    }
+  },
+  "tracing_by_retriever": {
+    "bm25": {
+      "calls": 170,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 1234702.4,
+        "mean": 7263.0,
+        "p50": 6744.0,
+        "p95": 15056.4,
+        "max": 19418.9
+      },
+      "tokens": {
+        "prompt": 449465,
+        "completion": 281942,
+        "cached": 28685,
+        "total": 731407
+      },
+      "cost": 6.291085,
+      "currency": "RUB",
+      "all_pricing_known": true,
+      "unknown_pricing_models": [],
+      "by_operation": {
+        "chat": {
+          "calls": 170,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1234702.4,
+            "mean": 7263.0,
+            "p50": 6744.0,
+            "p95": 15056.4,
+            "max": 19418.9
+          },
+          "tokens": {
+            "prompt": 449465,
+            "completion": 281942,
+            "cached": 28685,
+            "total": 731407
+          },
+          "cost": 6.291085
+        }
+      },
+      "by_model": {
+        "openai/gpt-oss-120b": {
+          "calls": 170,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1234702.4,
+            "mean": 7263.0,
+            "p50": 6744.0,
+            "p95": 15056.4,
+            "max": 19418.9
+          },
+          "tokens": {
+            "prompt": 449465,
+            "completion": 281942,
+            "cached": 28685,
+            "total": 731407
+          },
+          "cost": 6.291085,
+          "currency": "RUB",
+          "pricing_known": true
+        }
+      }
+    },
+    "dense": {
+      "calls": 168,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 1267882.2,
+        "mean": 7546.9,
+        "p50": 6781.8,
+        "p95": 15137.1,
+        "max": 26360.6
+      },
+      "tokens": {
+        "prompt": 415021,
+        "completion": 269153,
+        "cached": 63993,
+        "total": 684174
+      },
+      "cost": 5.965659,
+      "currency": "RUB",
+      "all_pricing_known": true,
+      "unknown_pricing_models": [],
+      "by_operation": {
+        "chat": {
+          "calls": 168,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1267882.2,
+            "mean": 7546.9,
+            "p50": 6781.8,
+            "p95": 15137.1,
+            "max": 26360.6
+          },
+          "tokens": {
+            "prompt": 415021,
+            "completion": 269153,
+            "cached": 63993,
+            "total": 684174
+          },
+          "cost": 5.965659
+        }
+      },
+      "by_model": {
+        "openai/gpt-oss-120b": {
+          "calls": 168,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1267882.2,
+            "mean": 7546.9,
+            "p50": 6781.8,
+            "p95": 15137.1,
+            "max": 26360.6
+          },
+          "tokens": {
+            "prompt": 415021,
+            "completion": 269153,
+            "cached": 63993,
+            "total": 684174
+          },
+          "cost": 5.965659,
+          "currency": "RUB",
+          "pricing_known": true
+        }
+      }
+    },
+    "hybrid": {
+      "calls": 165,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 1279807.5,
+        "mean": 7756.4,
+        "p50": 6721.9,
+        "p95": 14425.7,
+        "max": 25824.5
+      },
+      "tokens": {
+        "prompt": 433504,
+        "completion": 278333,
+        "cached": 64862,
+        "total": 711837
+      },
+      "cost": 6.181464,
+      "currency": "RUB",
+      "all_pricing_known": true,
+      "unknown_pricing_models": [],
+      "by_operation": {
+        "chat": {
+          "calls": 165,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1279807.5,
+            "mean": 7756.4,
+            "p50": 6721.9,
+            "p95": 14425.7,
+            "max": 25824.5
+          },
+          "tokens": {
+            "prompt": 433504,
+            "completion": 278333,
+            "cached": 64862,
+            "total": 711837
+          },
+          "cost": 6.181464
+        }
+      },
+      "by_model": {
+        "openai/gpt-oss-120b": {
+          "calls": 165,
+          "failed_calls": 0,
+          "calls_without_usage": 0,
+          "latency_ms": {
+            "total": 1279807.5,
+            "mean": 7756.4,
+            "p50": 6721.9,
+            "p95": 14425.7,
+            "max": 25824.5
+          },
+          "tokens": {
+            "prompt": 433504,
+            "completion": 278333,
+            "cached": 64862,
+            "total": 711837
+          },
+          "cost": 6.181464,
+          "currency": "RUB",
+          "pricing_known": true
+        }
+      }
+    }
+  },
+  "traces": "runs\\evaluation\\agent\\llm_judge_traces.jsonl",
+  "trace_summary": "runs\\evaluation\\agent\\llm_judge_traces_summary.json"
+}
