@@ -66,5 +66,10 @@ number of retrieval-eligible chunks (11,266). To inspect the collection:
 uv run python -c "from retrieval.embeddings import QdrantStore; print(QdrantStore().count())"
 ```
 
+Each embed batch is traced: the service's `/v1/embeddings` response carries
+`usage.prompt_tokens` for the whole batch, so every call is recorded with its
+latency and token count (cost 0, local model). See
+[observability.md](observability.md).
+
 Unit tests: `tests/test_embeddings.py` (embedding order, config resolution,
 collection creation, idempotent upsert, resume scroll, point-ID determinism).

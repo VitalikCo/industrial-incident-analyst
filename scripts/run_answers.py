@@ -27,6 +27,7 @@ from retrieval.index import ChunkIndex, read_jsonl
 from retrieval.llm import LLMClient
 from retrieval.pipeline import AnswerPipeline
 from retrieval.recommendations import RecommendationRanker
+from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_QUERIES = ROOT / "data/golden/query_seeds.jsonl"
@@ -61,6 +62,8 @@ def main() -> int:
 
     output = args.output or ROOT / f"runs/answers/{args.retriever}_answers.jsonl"
     failures = args.failures or ROOT / f"runs/answers/{args.retriever}_answers.failures.jsonl"
+    traces = ROOT / f"runs/traces/{args.retriever}_answers_traces.jsonl"
+    trace_summary = ROOT / f"runs/traces/{args.retriever}_answers_tracing_summary.json"
 
     queries = read_jsonl(args.queries)
     if args.query_ids:
@@ -70,6 +73,8 @@ def main() -> int:
         queries = queries[: args.limit]
 
     index = ChunkIndex()
+    # Trace every model call; configure before the clients are constructed.
+    tracer = configure_tracer(traces, append=args.resume)
     retriever = _build_retriever(args.retriever, index, rerank=not args.no_rerank)
     ranker = RecommendationRanker(index)
     llm = LLMClient(base_url=args.base_url, model=args.model, api_key=args.api_key)
@@ -97,12 +102,13 @@ def main() -> int:
                 print(f"{query_id}: skipped (already answered)")
                 continue
             try:
-                answer = pipeline.answer_query(
-                    query,
-                    top_k=args.top_k,
-                    chunk_cutoff=args.chunk_cutoff,
-                    recs_per_incident=args.recs_per_incident,
-                )
+                with trace_scope(query_id):
+                    answer = pipeline.answer_query(
+                        query,
+                        top_k=args.top_k,
+                        chunk_cutoff=args.chunk_cutoff,
+                        recs_per_incident=args.recs_per_incident,
+                    )
             except Exception as exc:  # noqa: BLE001 - record the failure and continue
                 failed += 1
                 fail_stream.write(
@@ -123,7 +129,11 @@ def main() -> int:
             out_stream.flush()
             succeeded += 1
             abstained += int(answer["abstained"])
-            print(f"{query_id}: {len(answer['similar_incidents'])} incidents, abstained={answer['abstained']}")
+            print(
+                f"{query_id}: {len(answer['similar_incidents'])} incidents, "
+                f"abstained={answer['abstained']} | "
+                f"{format_trace_line(summarize(tracer.records_for(query_id)))}"
+            )
 
     summary = {
         "queries_requested": len(queries),
@@ -133,8 +143,12 @@ def main() -> int:
         "retriever": args.retriever,
         "output": str(output),
         "failures": str(failures),
+        "traces": str(traces),
+        "trace_summary": str(trace_summary),
+        "tracing": tracer.summary(),
         "finished_at_utc": datetime.now(UTC).isoformat(),
     }
+    tracer.write_summary(trace_summary)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if failed == 0 else 1
 

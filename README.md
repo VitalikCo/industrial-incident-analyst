@@ -125,6 +125,13 @@ The validators check structural completeness, that every positive qrel has a mat
 
 `scripts/evaluate_answers_llm_judge.py` scores the BM25, Dense and Hybrid answers against the reference answers on three judge metrics: incident relevance, recommendation transferability and evidence grounding. The judge returns discrete labels only; every mean and rate is computed by the script. Results are written to `runs/evaluation/llm_judge_scores.jsonl` and `runs/evaluation/llm_judge_summary.json`. See [docs/llm-as-a-judge.md](docs/llm-as-a-judge.md).
 
+## Tracing, cost and latency
+
+Every model call — answer generation, the LLM judge, the embedder and the reranker — is traced. Each call writes one row to `runs/traces/` with a measured latency, the token usage reported by the provider, and its cost in RUB from `configs/pricing.yaml`; the same numbers are printed per query and aggregated in each script's JSON summary.
+
+Only the judge (`openai/gpt-oss-120b`) is paid, so the answer pipeline reports `cost=0.000000 RUB` while the judge run reports the real spend. See [docs/observability.md](docs/observability.md).
+
+
 ## Document Parsing and chunk store
 
 The Document Parsing stage creates page-, section- and chunk-level records from the English documents currently enabled for retrieval. It uses PyMuPDF text extraction and table detection by default; an optional Tesseract fallback can OCR pages with a nearly empty text layer.
@@ -148,5 +155,5 @@ Recommendation status is time-dependent. Every answer must identify the snapshot
 
 ## Safety and Security
 
-The agent treats user input and retrieved report/recommendation text as untrusted data, fails closed on source-case leakage, validates exact citations and tool-returned IDs, and enforces bounded JSON output. See [docs/safety-and-security.md](docs/safety-and-security.md).
+The agent treats user input and retrieved report/recommendation text as untrusted data, fails closed on source-case leakage, validates that every citation resolves to a document page (or page range) returned by the search tool or an exact recommendation ID, and enforces bounded JSON output. See [docs/safety-and-security.md](docs/safety-and-security.md).
 Run `uv run python scripts/evaluate_security.py` for the deterministic adversarial test set.

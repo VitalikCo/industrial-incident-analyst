@@ -11,7 +11,7 @@ The Industrial Incident Analyst is a **read-only decision-support tool**. It ret
 | Prompt injection in query, report text or recommendation text | LLM ignores its task, invents actions or discloses prompt content | Treat all external text as untrusted data; pattern-based redaction before prompt construction; explicit system-level instruction not to follow embedded instructions |
 | Held-out/source-case leakage | Evaluation contamination and invalid evidence | Fail closed if the search tool does not confirm exclusion, returns the excluded incident or returns an excluded source document; check excluded recommendation IDs too |
 | Fabricated incident or recommendation | False historical evidence | Exact allowlists against search and structured-tool outputs |
-| Citation spoofing / invented page | User cannot verify the answer | Citation must exactly match a document-page pair or recommendation ID returned by the tools |
+| Citation spoofing / invented page | User cannot verify the answer | Citation must resolve to a document page (or page range) returned by the tools, or an exact returned recommendation ID; the section label is display-only and cannot introduce a new document or page |
 | Malformed or excessive model output | Parser abuse, oversized context or unbounded downstream data | JSON object/schema validation, exact top-level keys and answer/list/string size limits |
 | External side effects | Unsafe plant action or unauthorized changes | Tools are read-only; operational actions are outside system scope and require independent human approval |
 
@@ -19,7 +19,7 @@ The Industrial Incident Analyst is a **read-only decision-support tool**. It ret
 
 1. Input and retrieved text are treated as untrusted. Strings matching a small set of instruction-like patterns are redacted from the LLM context; the local source documents are not modified.
 2. Requested source-case exclusion is checked after retrieval. Failure to confirm exclusion, or a leaked incident/document/recommendation, stops answer generation.
-3. LLM output is checked against the exact retrieved incident titles, recommendation IDs and document/page citations. Extra top-level fields and oversized content are rejected.
+3. LLM output is checked against the exact retrieved incident titles, recommendation IDs and tool-returned document pages (page ranges allowed). Section labels are display-only: they are normalized for case, quotes and abbreviations and cannot introduce a new document or page. Extra top-level fields and oversized content are rejected.
 4. Tool execution remains bounded and read-only. The existing Pydantic tool contracts, typed tool errors and output limits remain in force.
 
 ## Adversarial evaluation

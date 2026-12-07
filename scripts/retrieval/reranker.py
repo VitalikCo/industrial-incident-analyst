@@ -21,6 +21,8 @@ from typing import Any
 import requests
 import yaml
 
+from .tracing import ModelTracer, get_tracer
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = ROOT / "configs/reranker.yaml"
 
@@ -41,6 +43,7 @@ class RerankerClient:
         timeout_seconds: float | None = None,
         max_retries: int | None = None,
         config_path: Path = DEFAULT_CONFIG,
+        tracer: ModelTracer | None = None,
     ) -> None:
         config = self._load_config(config_path)
         self.base_url = (
@@ -57,6 +60,7 @@ class RerankerClient:
         )
         self.timeout_seconds = float(timeout_seconds or config.get("timeout_seconds", 600))
         self.max_retries = int(max_retries or config.get("max_retries", 3))
+        self.tracer = tracer if tracer is not None else get_tracer()
 
     @staticmethod
     def _load_config(config_path: Path) -> dict[str, Any]:
@@ -86,19 +90,36 @@ class RerankerClient:
         last_error: Exception | None = None
         for attempt in range(self.max_retries):
             try:
-                response = requests.post(
-                    f"{self.base_url}/rerank",
-                    json=payload,
-                    timeout=self.timeout_seconds,
-                )
-                response.raise_for_status()
-                data = response.json()
-                results = data.get("results", [])
-                return sorted(
-                    results,
-                    key=lambda item: float(item.get("relevance_score", 0.0)),
-                    reverse=True,
-                )
+                with self.tracer.model_call(
+                    "rerank",
+                    model=self.model,
+                    base_url=self.base_url,
+                    attempt=attempt + 1,
+                    input_items=len(documents),
+                    input_chars=len(query) + sum(len(document) for document in documents),
+                ) as span:
+                    response = requests.post(
+                        f"{self.base_url}/rerank",
+                        json=payload,
+                        timeout=self.timeout_seconds,
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    # The service reports "usage": {"prompt_tokens": N, "total_tokens": N}
+                    # covering the query plus every document. A cross-encoder has no
+                    # output tokens, so completion_tokens stays 0.
+                    span.record_usage(data.get("usage"))
+                    span.add_details(
+                        response_model=data.get("model"),
+                        request_id=data.get("id"),
+                    )
+                    results = data.get("results", [])
+                    scored = sorted(
+                        results,
+                        key=lambda item: float(item.get("relevance_score", 0.0)),
+                        reverse=True,
+                    )
+                return scored
             except Exception as exc:  # noqa: BLE001 - retry any transient failure
                 last_error = exc
                 if attempt < self.max_retries - 1:

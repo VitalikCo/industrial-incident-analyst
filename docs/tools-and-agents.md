@@ -69,9 +69,9 @@ Bounds: query 5,000 characters; retrieval top-k 10; chunk cutoff 600; evidence 2
 
 1. Validate the new incident description and run `search_similar_incidents` once.
 2. For each returned historical incident, call `lookup_csb_recommendations` once.
-3. Assemble bounded evidence and recommendation context.
+3. Assemble bounded evidence and recommendation context, including an explicit citation token per evidence item.
 4. Make one configured LLM call and validate the JSON using the existing `QueryAnswer` Pydantic schema.
-5. Validate that the LLM selected only retrieved incident titles, only recommendation IDs returned by the structured lookup, and citations containing a supplied document ID or recommendation ID. Fabricated incidents, IDs, and out-of-context citations produce a typed `INTERNAL_ERROR` instead of being accepted.
+5. Validate that the LLM selected only retrieved incident titles, only recommendation IDs returned by the structured lookup, and citations that resolve to a document page (or page range) returned by the search tool or an exact returned recommendation ID. Section labels are display-only and compared after normalization. Fabricated incidents, IDs, and out-of-context citations produce a typed error instead of being accepted.
 6. Add the recommendation snapshot-date limitation to the answer when applicable.
 
 There is no open-ended tool loop. Tool calls are read-only and do not need a human confirmation step. Any plant action, work-order change, recommendation acceptance, or external communication is outside this agent's scope and would require separate human approval.
@@ -94,8 +94,15 @@ Outputs:
 
 - `runs/answers/hybrid_agent_answers.jsonl`
 - `runs/answers/hybrid_agent_failures.jsonl`
+- `runs/traces/hybrid_agent_traces.jsonl` — one row per model call
+- `runs/traces/hybrid_agent_tracing_summary.json` — cost, latency and tokens
 
 Other supported strategies: `bm25` and `dense`. Hybrid uses the existing reranker unless `--no-rerank` is passed. The command uses the existing `configs/llm.yaml` / `LLM_*` environment configuration.
+
+## Tracing, cost and latency
+
+Every model call made by the agent — the answer LLM, the embedder (dense/hybrid) and the reranker (hybrid) — is traced by `retrieval/tracing.py`. Each call records its latency, the token usage reported by the provider, and its cost from `configs/pricing.yaml`. The per-query console line and the `tracing` block of the run summary report the totals; the judge is the only paid model, so agent runs report `0` RUB. See [observability.md](observability.md).
+
 
 ## Contract tests
 

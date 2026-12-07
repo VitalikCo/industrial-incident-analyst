@@ -14,6 +14,7 @@ from typing import Any
 
 from agents.incident_analyst import AgentExecutionError, IndustrialIncidentAnalystAgent
 from retrieval.index import read_jsonl
+from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_QUERIES = ROOT / "data/golden/query_seeds.jsonl"
@@ -39,6 +40,8 @@ def main() -> int:
 
     output = args.output or ROOT / f"runs/answers/{args.retriever}_agent_answers.jsonl"
     failures = args.failures or ROOT / f"runs/answers/{args.retriever}_agent_failures.jsonl"
+    traces = ROOT / f"runs/traces/{args.retriever}_agent_traces.jsonl"
+    trace_summary = ROOT / f"runs/traces/{args.retriever}_agent_tracing_summary.json"
     queries = read_jsonl(args.queries)
     if args.query_ids:
         selected = set(args.query_ids)
@@ -46,6 +49,9 @@ def main() -> int:
     if args.limit is not None:
         queries = queries[: args.limit]
 
+    # One trace row per model call (chat/embeddings/rerank) with latency, tokens and cost.
+    # Configure before constructing the agent: clients capture the tracer at init.
+    tracer = configure_tracer(traces, append=args.resume)
     agent = IndustrialIncidentAnalystAgent()
     existing_ids: set[str] = set()
     if args.resume and output.is_file():
@@ -69,14 +75,15 @@ def main() -> int:
                 print(f"{qid}: skipped (already answered)")
                 continue
             try:
-                answer = agent.run(
-                    query,
-                    strategy=args.retriever,
-                    top_k=args.top_k,
-                    chunk_cutoff=args.chunk_cutoff,
-                    recommendations_per_incident=args.recs_per_incident,
-                    rerank=not args.no_rerank,
-                )
+                with trace_scope(qid):
+                    answer = agent.run(
+                        query,
+                        strategy=args.retriever,
+                        top_k=args.top_k,
+                        chunk_cutoff=args.chunk_cutoff,
+                        recommendations_per_incident=args.recs_per_incident,
+                        rerank=not args.no_rerank,
+                    )
             except AgentExecutionError as exc:
                 failed += 1
                 fail_stream.write(
@@ -123,7 +130,8 @@ def main() -> int:
             abstained += int(answer["abstained"])
             print(
                 f"{qid}: {len(answer['similar_incidents'])} incidents, "
-                f"abstained={answer['abstained']}"
+                f"abstained={answer['abstained']} | "
+                f"{format_trace_line(summarize(tracer.records_for(qid)))}"
             )
 
     summary: dict[str, Any] = {
@@ -134,8 +142,12 @@ def main() -> int:
         "retriever": args.retriever,
         "output": str(output),
         "failures": str(failures),
+        "traces": str(traces),
+        "trace_summary": str(trace_summary),
+        "tracing": tracer.summary(),
         "finished_at_utc": datetime.now(UTC).isoformat(),
     }
+    tracer.write_summary(trace_summary)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if failed == 0 else 1
 

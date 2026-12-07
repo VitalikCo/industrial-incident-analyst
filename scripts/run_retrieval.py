@@ -24,6 +24,7 @@ from retrieval.bm25 import BM25Retriever
 from retrieval.dense import DenseRetriever
 from retrieval.hybrid import HybridRetriever
 from retrieval.index import ChunkIndex, read_jsonl
+from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_QUERIES = ROOT / "data/golden/query_seeds.jsonl"
@@ -55,17 +56,26 @@ def main() -> int:
         queries = queries[: args.limit]
 
     index = ChunkIndex()
+    # Trace the embedder and reranker calls made by the retrieval strategies.
+    tracer = configure_tracer(
+        ROOT / f"runs/traces/{args.retriever}_retrieval_traces.jsonl"
+    )
     retriever = _build_retriever(args.retriever, index, rerank=not args.no_rerank)
 
     records = []
     for query in queries:
-        hits = retriever.retrieve(
-            query["query_text"],
-            top_k=args.top_k,
-            exclusion=query.get("source_case_exclusion"),
-            chunk_cutoff=args.chunk_cutoff,
+        with trace_scope(query["query_id"]):
+            hits = retriever.retrieve(
+                query["query_text"],
+                top_k=args.top_k,
+                exclusion=query.get("source_case_exclusion"),
+                chunk_cutoff=args.chunk_cutoff,
+            )
+        print(
+            f"{query['query_id']}: {len(hits)} incidents | "
+            f"{format_trace_line(summarize(tracer.records_for(query['query_id'])))}",
+            flush=True,
         )
-        print(f"{query['query_id']}: {len(hits)} incidents", flush=True)
         records.append(
             {
                 "query_id": query["query_id"],
@@ -98,7 +108,9 @@ def main() -> int:
         "min_results": min((len(record["results"]) for record in records), default=0),
         "max_results": max((len(record["results"]) for record in records), default=0),
         "records_in_file": len(merged),
+        "tracing": tracer.summary(),
     }
+    tracer.write_summary(ROOT / f"runs/traces/{args.retriever}_retrieval_tracing_summary.json")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 

@@ -126,3 +126,7 @@ The judge endpoint resolves from `--base-url` / `--model` / `--api-key`, then
   every per-item label and justification.
 - `runs/evaluation/llm_judge_summary.json` — per-retriever means for each metric and the
   failed-call count.
+- `runs/evaluation/llm_judge_traces.jsonl` — one row per judge model call with latency,
+  provider token usage (including cached reads) and cost in RUB.
+- `runs/evaluation/llm_judge_traces_summary.json` — aggregate cost, latency and tokens, with
+  `tracing_by_retriever` so judge spend can be attributed per retrieval strategy.

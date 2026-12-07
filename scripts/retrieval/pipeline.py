@@ -23,6 +23,7 @@ recommendations that may be relevant to the new incident.
 Rules:
 - Base every claim on the provided evidence. Do not invent incident titles, recommendation
   IDs, page numbers, or facts.
+- Cite only document pages that appear under "evidence" for the incident you are describing.
 - Include at most 10 incidents, ordered by relevance (most similar first).
 - For each included incident provide:
   - "incident": the exact incident title.
@@ -30,8 +31,11 @@ Rules:
   - "related_recommendations": only recommendations from the provided candidate list that are
     plausibly relevant to the new incident. Each has "id" (the official CSB recommendation ID)
     and "topic" (a short topic label).
-  - "evidence_sources": citation strings, e.g. "CSB Recommendation 2020-01-I-TX-1" or
-    "CSB-6220 p.7 (Executive Summary)".
+  - "evidence_sources": page citations copied from the evidence list, in the form
+    "CSB-6220 p.7" or "CSB-6220 pp.7-8" when a page range is shown. Do not add section
+    names, quotes, or change capitalization. Recommendation citations use the exact returned
+    recommendation ID prefixed with "CSB Recommendation ", e.g.
+    "CSB Recommendation 2020-01-I-TX-1".
 - If no candidate incident is similar enough, set "abstained" to true and return an empty
   "similar_incidents" list.
 - List any limitations in "limitations" (for example, recommendation statuses are as of the

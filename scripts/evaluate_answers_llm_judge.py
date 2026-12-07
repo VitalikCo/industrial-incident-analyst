@@ -50,6 +50,8 @@ from retrieval.judge import (
     resolve_answer_incidents,
 )
 from retrieval.llm import JudgeClient
+from retrieval.tracing import configure_tracer, format_trace_line, trace_scope
+from retrieval.tracing import summarize as summarize_tracing
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ANSWERS_DIR = ROOT / "runs/answers"
@@ -260,11 +262,24 @@ def summarize(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--answers-dir", type=Path, default=DEFAULT_ANSWERS_DIR)
+    parser.add_argument(
+        "--agent",
+        choices=["yes", "no"],
+        default="yes",
+        help="Judge agent answers ({retriever}_agent_answers.jsonl) or plain "
+        "answers ({retriever}_answers.jsonl). Default: yes",
+    )
     parser.add_argument("--reference", type=Path, default=DEFAULT_REFERENCE)
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG)
     parser.add_argument("--recommendations", type=Path, default=DEFAULT_RECOMMENDATIONS)
     parser.add_argument("--pages", type=Path, default=DEFAULT_PAGES)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument(
+        "--traces",
+        type=Path,
+        default=None,
+        help="Trace JSONL path (default: <output-dir>/llm_judge_traces.jsonl)",
+    )
     parser.add_argument("--retrievers", nargs="+", choices=RETRIEVERS, default=list(RETRIEVERS))
     parser.add_argument("--metrics", nargs="+", choices=METRICS, default=list(METRICS))
     parser.add_argument("--limit", type=int, default=None, help="Process only the first N queries")
@@ -290,10 +305,11 @@ def main() -> int:
         if "recommendation_transferability" in args.metrics
         else {}
     )
+    answers_suffix = "_agent_answers" if args.agent == "yes" else "_answers"
     answers = {
         name: {
             row["query_id"]: row
-            for row in iter_jsonl(args.answers_dir / f"{name}_answers.jsonl")
+            for row in iter_jsonl(args.answers_dir / f"{name}{answers_suffix}.jsonl")
         }
         for name in args.retrievers
     }
@@ -329,6 +345,9 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     scores_path = output_dir / "llm_judge_scores.jsonl"
     summary_path = output_dir / "llm_judge_summary.json"
+    # Traces live next to the evaluation outputs, so a custom --output-dir keeps them together.
+    traces = args.traces or output_dir / "llm_judge_traces.jsonl"
+    trace_summary = traces.with_name(f"{traces.stem}_summary.json")
 
     done: set[tuple[str, str, str]] = set()
     if args.resume and scores_path.is_file():
@@ -343,6 +362,8 @@ def main() -> int:
         if (retriever, query_id, metric) not in done
     ]
 
+    # Trace every judge call (the only paid model); configure before the client is built.
+    tracer = configure_tracer(traces, append=args.resume)
     client = JudgeClient(base_url=args.base_url, model=args.model, api_key=args.api_key)
 
     def run(item: tuple[str, str, str]) -> dict[str, Any]:
@@ -350,22 +371,25 @@ def main() -> int:
         incidents = resolved[(retriever, query_id)]
         query_text = reference[query_id]["query_text"]
         try:
-            if metric == "incident_relevance":
-                payload = score_incident_relevance(
-                    client,
-                    query_text,
-                    incidents,
-                    reference[query_id],
-                    include_reference_match_reason=args.reference_context == "match_reason",
-                )
-            elif metric == "recommendation_transferability":
-                payload = score_recommendation_transferability(
-                    client, query_text, incidents, recommendations, reference[query_id]
-                )
-            else:
-                payload = score_evidence_grounding(
-                    client, query_text, incidents, pages, max_page_chars=args.max_page_chars
-                )
+            # Each judge call is traced; the trace id ties the call to its task so
+            # cost can be reported per retriever, query and metric.
+            with trace_scope(f"{retriever}/{query_id}/{metric}"):
+                if metric == "incident_relevance":
+                    payload = score_incident_relevance(
+                        client,
+                        query_text,
+                        incidents,
+                        reference[query_id],
+                        include_reference_match_reason=args.reference_context == "match_reason",
+                    )
+                elif metric == "recommendation_transferability":
+                    payload = score_recommendation_transferability(
+                        client, query_text, incidents, recommendations, reference[query_id]
+                    )
+                else:
+                    payload = score_evidence_grounding(
+                        client, query_text, incidents, pages, max_page_chars=args.max_page_chars
+                    )
         except Exception as exc:  # noqa: BLE001 - record the failure and continue
             return {
                 "retriever": retriever,
@@ -383,7 +407,11 @@ def main() -> int:
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
                 stream.flush()
                 status = "FAILED" if "error" in row else "ok"
-                print(f"{row['retriever']}/{row['query_id']}/{row['metric']}: {status}")
+                trace_id = f"{row['retriever']}/{row['query_id']}/{row['metric']}"
+                print(
+                    f"{row['retriever']}/{row['query_id']}/{row['metric']}: {status} | "
+                    f"{format_trace_line(summarize_tracing(tracer.records_for(trace_id)))}"
+                )
 
         if args.workers > 1:
             with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -397,6 +425,22 @@ def main() -> int:
     summary = summarize(
         list(iter_jsonl(scores_path)), args.retrievers, args.metrics, len(query_ids)
     )
+    # Cost and latency of the judge calls made by this process. With --resume these
+    # cover the resumed work only; earlier rows are still in the trace file.
+    summary["tracing"] = tracer.summary()
+    summary["tracing_by_retriever"] = {
+        retriever: summarize_tracing(
+            [
+                record
+                for record in tracer.records()
+                if record.trace_id.startswith(f"{retriever}/")
+            ]
+        )
+        for retriever in args.retrievers
+    }
+    summary["traces"] = str(traces)
+    summary["trace_summary"] = str(trace_summary)
+    tracer.write_summary(trace_summary)
     summary_path.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
