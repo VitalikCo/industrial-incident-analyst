@@ -144,3 +144,9 @@ The full store is written to `data/processed/chunk_store/` (`documents.jsonl`, `
 ## Recommendation status snapshots
 
 Recommendation status is time-dependent. Every answer must identify the snapshot date used for a status claim (currently `2026-09-16` in the included workbook metadata), rather than describing the value as indefinitely current.
+
+
+## Safety and Security
+
+The agent treats user input and retrieved report/recommendation text as untrusted data, fails closed on source-case leakage, validates exact citations and tool-returned IDs, and enforces bounded JSON output. See [docs/safety-and-security.md](docs/safety-and-security.md).
+Run `uv run python scripts/evaluate_security.py` for the deterministic adversarial test set.
