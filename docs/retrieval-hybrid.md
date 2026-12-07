@@ -95,5 +95,3 @@ dense (reranked)".
   per document, so a full 55-query run takes a while.
 - `--no-rerank` is the one-factor ablation for reranking referenced in
   [teacher-feedback-implementation.md](teacher-feedback-implementation.md).
-- `runs/` is gitignored; the answers and retrieval results are derived
-  artifacts.

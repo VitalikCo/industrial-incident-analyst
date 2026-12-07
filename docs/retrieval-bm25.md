@@ -83,4 +83,3 @@ continues; the script exits non-zero if any query failed.
 - Qwen3 `thinking` models can spend the entire output-token budget on reasoning and return
   an empty `content`. The client disables thinking via `chat_template_kwargs` unless
   `enable_thinking: true` is set in `configs/llm.yaml`.
-- `runs/` is gitignored; the answers and retrieval results are derived artifacts.
