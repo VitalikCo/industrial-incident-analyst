@@ -1,0 +1,106 @@
+{
+  "calls": 2,
+  "failed_calls": 0,
+  "calls_without_usage": 0,
+  "latency_ms": {
+    "total": 35197.0,
+    "mean": 17598.5,
+    "p50": 17598.5,
+    "p95": 27563.0,
+    "max": 28670.2
+  },
+  "tokens": {
+    "prompt": 4156,
+    "completion": 744,
+    "cached": 0,
+    "total": 4900
+  },
+  "cost": 0.0,
+  "currency": "RUB",
+  "all_pricing_known": true,
+  "unknown_pricing_models": [],
+  "by_operation": {
+    "chat": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 6526.9,
+        "mean": 6526.9,
+        "p50": 6526.9,
+        "p95": 6526.9,
+        "max": 6526.9
+      },
+      "tokens": {
+        "prompt": 4128,
+        "completion": 744,
+        "cached": 0,
+        "total": 4872
+      },
+      "cost": 0.0
+    },
+    "embeddings": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 28670.2,
+        "mean": 28670.2,
+        "p50": 28670.2,
+        "p95": 28670.2,
+        "max": 28670.2
+      },
+      "tokens": {
+        "prompt": 28,
+        "completion": 0,
+        "cached": 0,
+        "total": 28
+      },
+      "cost": 0.0
+    }
+  },
+  "by_model": {
+    "bge-m3": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 28670.2,
+        "mean": 28670.2,
+        "p50": 28670.2,
+        "p95": 28670.2,
+        "max": 28670.2
+      },
+      "tokens": {
+        "prompt": 28,
+        "completion": 0,
+        "cached": 0,
+        "total": 28
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    },
+    "qwen3.8-27b": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 6526.9,
+        "mean": 6526.9,
+        "p50": 6526.9,
+        "p95": 6526.9,
+        "max": 6526.9
+      },
+      "tokens": {
+        "prompt": 4128,
+        "completion": 744,
+        "cached": 0,
+        "total": 4872
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    }
+  }
+}

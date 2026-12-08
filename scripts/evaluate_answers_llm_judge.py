@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from retrieval.env import load_env_file
 from retrieval.judge import (
     DEFAULT_CATALOG,
     DEFAULT_PAGES,
@@ -260,6 +261,8 @@ def summarize(
 
 
 def main() -> int:
+    # A local .env is optional; exported variables and CLI flags keep precedence.
+    load_env_file()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--answers-dir", type=Path, default=DEFAULT_ANSWERS_DIR)
     parser.add_argument(

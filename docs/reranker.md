@@ -22,6 +22,37 @@ Semantics:
   query-relative: meaningful for ranking WITHIN one request, not
   comparable across different queries.
 
+Starting the service
+--------------------
+The cross-encoder is served by Infinity (https://github.com/michaelfeil/infinity),
+whose `v2` API exposes the Cohere-compatible `/rerank` endpoint used below:
+
+    docker run --gpus all \
+      -v $PWD/data:/app/.cache \
+      -e HF_TOKEN=$HF_TOKEN \
+      -p "7997":"7997" \
+      michaelf34/infinity:0.0.68 \
+      v2 --model-id BAAI/bge-reranker-v2-m3 \
+         --revision "main" \
+         --dtype float16 \
+         --batch-size 32 \
+         --engine torch \
+         --port 7997
+
+Smoke test:
+
+    curl http://localhost:7997/rerank \
+      -H "Content-Type: application/json" \
+      -d '{"model": "BAAI/bge-reranker-v2-m3", "query": "pressure vessel rupture", "documents": ["a relief valve failed", "a truck overturned"]}'
+
+- On a CPU-only host drop `--gpus all` and use `--dtype float32`.
+- `HF_TOKEN` is only needed if Hugging Face rate-limits the model download; the
+  weights are cached in the mounted `/app/.cache` volume, so a restart does not
+  download them again.
+- If the service is unavailable, hybrid retrieval can still run in RRF-only mode
+  with `--no-rerank` (`scripts/run_retrieval.py`, `scripts/run_answers.py`,
+  `scripts/run_agent.py`).
+
 Client
 ------
 `scripts/retrieval/reranker.py` provides `RerankerClient`, used by the hybrid
@@ -54,5 +85,4 @@ Performance notes:
 - The first request after the service starts can take minutes while the model
   loads (cold start). The default `timeout_seconds` is 600 to absorb this.
 - The hybrid retriever sends one
-  document per unique contributing chunk (up to 3 per incident, ~60-100 per
-  query).
+  document per unique contributing chunk (up to 3 per incident).

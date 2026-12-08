@@ -73,4 +73,3 @@ and the run continues; the script exits non-zero if any query failed.
 - `--chunk-cutoff` (default 600) is the number of chunks fetched from Qdrant
   per query before incident aggregation; raise it if a query surfaces fewer
   than `top_k` distinct incidents.
-- `runs/` is gitignored; the answers and retrieval results are derived artifacts.

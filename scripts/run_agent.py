@@ -3,6 +3,8 @@
 Example:
     uv run python scripts/run_agent.py --retriever hybrid --limit 2
     uv run python scripts/run_agent.py --retriever bm25 --resume
+    uv run python scripts/run_agent.py --retriever dense \
+        --query-text "A batch vessel foamed over and released flammable gas."
 """
 from __future__ import annotations
 
@@ -13,16 +15,35 @@ from pathlib import Path
 from typing import Any
 
 from agents.incident_analyst import AgentExecutionError, IndustrialIncidentAnalystAgent
+from retrieval.env import load_env_file
 from retrieval.index import read_jsonl
 from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_QUERIES = ROOT / "data/golden/query_seeds.jsonl"
+DEFAULT_QUERIES_LABEL = DEFAULT_QUERIES.relative_to(ROOT).as_posix()
 
 
 def main() -> int:
+    # A local .env is optional; exported variables and CLI flags keep precedence.
+    load_env_file()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--queries", type=Path, default=DEFAULT_QUERIES)
+    parser.add_argument(
+        "--queries",
+        type=Path,
+        default=None,
+        help=f"Path to query_seeds.jsonl (default: {DEFAULT_QUERIES_LABEL})",
+    )
+    parser.add_argument(
+        "--query-text",
+        default=None,
+        help="Ad-hoc query text; runs exactly this one query instead of --queries",
+    )
+    parser.add_argument(
+        "--query-id",
+        default="adhoc",
+        help="Query ID used with --query-text (default: adhoc)",
+    )
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--failures", type=Path, default=None)
     parser.add_argument("--retriever", choices=["bm25", "dense", "hybrid"], default="hybrid")
@@ -37,17 +58,32 @@ def main() -> int:
 
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+    if args.query_text is not None and args.queries is not None:
+        parser.error("--query-text and --queries are mutually exclusive")
+    if args.query_text is None and args.query_id != "adhoc":
+        parser.error("--query-id requires --query-text")
+    if args.query_text is not None and args.query_ids:
+        parser.error("--query-ids requires --queries")
+    if args.query_text is not None and not args.query_text.strip():
+        parser.error("--query-text must not be empty")
 
-    output = args.output or ROOT / f"runs/answers/{args.retriever}_agent_answers.jsonl"
-    failures = args.failures or ROOT / f"runs/answers/{args.retriever}_agent_failures.jsonl"
-    traces = ROOT / f"runs/traces/{args.retriever}_agent_traces.jsonl"
-    trace_summary = ROOT / f"runs/traces/{args.retriever}_agent_tracing_summary.json"
-    queries = read_jsonl(args.queries)
-    if args.query_ids:
-        selected = set(args.query_ids)
-        queries = [row for row in queries if row["query_id"] in selected]
-    if args.limit is not None:
-        queries = queries[: args.limit]
+    adhoc = args.query_text is not None
+    # An ad-hoc run gets its own artifact names so a one-off question never
+    # overwrites the batch answers or truncates the batch trace file.
+    label = f"{args.retriever}_adhoc" if adhoc else args.retriever
+    output = args.output or ROOT / f"runs/answers/{label}_agent_answers.jsonl"
+    failures = args.failures or ROOT / f"runs/answers/{label}_agent_failures.jsonl"
+    traces = ROOT / f"runs/traces/{label}_agent_traces.jsonl"
+    trace_summary = ROOT / f"runs/traces/{label}_agent_tracing_summary.json"
+    if adhoc:
+        queries = [{"query_id": args.query_id, "query_text": args.query_text}]
+    else:
+        queries = read_jsonl(args.queries or DEFAULT_QUERIES)
+        if args.query_ids:
+            selected = set(args.query_ids)
+            queries = [row for row in queries if row["query_id"] in selected]
+        if args.limit is not None:
+            queries = queries[: args.limit]
 
     # One trace row per model call (chat/embeddings/rerank) with latency, tokens and cost.
     # Configure before constructing the agent: clients capture the tracer at init.
@@ -133,13 +169,18 @@ def main() -> int:
                 f"abstained={answer['abstained']} | "
                 f"{format_trace_line(summarize(tracer.records_for(qid)))}"
             )
+            if adhoc:
+                # One-off questions are read by a human, so show the whole answer.
+                print(json.dumps(answer, indent=2, ensure_ascii=False))
 
     summary: dict[str, Any] = {
+        "mode": "adhoc" if adhoc else "batch",
         "queries_requested": len(queries),
         "succeeded": succeeded,
         "failed": failed,
         "abstained": abstained,
         "retriever": args.retriever,
+        "queries": "ad-hoc query text" if adhoc else str(args.queries or DEFAULT_QUERIES),
         "output": str(output),
         "failures": str(failures),
         "traces": str(traces),

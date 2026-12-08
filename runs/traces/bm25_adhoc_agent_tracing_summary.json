@@ -1,0 +1,66 @@
+{
+  "calls": 1,
+  "failed_calls": 0,
+  "calls_without_usage": 0,
+  "latency_ms": {
+    "total": 5255.4,
+    "mean": 5255.4,
+    "p50": 5255.4,
+    "p95": 5255.4,
+    "max": 5255.4
+  },
+  "tokens": {
+    "prompt": 4661,
+    "completion": 556,
+    "cached": 0,
+    "total": 5217
+  },
+  "cost": 0.0,
+  "currency": "RUB",
+  "all_pricing_known": true,
+  "unknown_pricing_models": [],
+  "by_operation": {
+    "chat": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 5255.4,
+        "mean": 5255.4,
+        "p50": 5255.4,
+        "p95": 5255.4,
+        "max": 5255.4
+      },
+      "tokens": {
+        "prompt": 4661,
+        "completion": 556,
+        "cached": 0,
+        "total": 5217
+      },
+      "cost": 0.0
+    }
+  },
+  "by_model": {
+    "qwen3.8-27b": {
+      "calls": 1,
+      "failed_calls": 0,
+      "calls_without_usage": 0,
+      "latency_ms": {
+        "total": 5255.4,
+        "mean": 5255.4,
+        "p50": 5255.4,
+        "p95": 5255.4,
+        "max": 5255.4
+      },
+      "tokens": {
+        "prompt": 4661,
+        "completion": 556,
+        "cached": 0,
+        "total": 5217
+      },
+      "cost": 0.0,
+      "currency": "RUB",
+      "pricing_known": true
+    }
+  }
+}
