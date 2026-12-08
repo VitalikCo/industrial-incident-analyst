@@ -149,14 +149,29 @@ Results are stored in `runs/evaluation/retrieval_metrics_summary.json` and `runs
 2. `recommendation_transferability` – whether each selected recommendation is relevant to the new incident;
 3. `evidence_grounding` – whether claims in `match_reason` are supported by cited page text.
 
-The saved judge summary reports:
+### Plain AnswerPipeline results
 
-| Metric (mean on 0/1/2 scale unless noted) | BM25 | Dense | Hybrid |
+The root summary `runs/evaluation/llm_judge_summary.json` was generated from the plain AnswerPipeline answer files. Values below are pooled over returned items across the 55 queries.
+
+| Metric | BM25 | Dense | Hybrid |
 |---|---:|---:|---:|
-| Incident relevance | 1.458 | 1.429 | 1.427 |
-| Recommendation transferability | 1.358 | 1.318 | 1.361 |
-| Evidence grounding | 1.513 | 1.552 | 1.627 |
+| Incident relevance (mean, 0–2) | 1.458 | 1.429 | 1.427 |
+| Recommendation transferability (mean, 0–2) | 1.358 | 1.318 | 1.361 |
+| Evidence grounding (mean, 0–2) | 1.513 | 1.552 | 1.627 |
 | Unsupported claim rate | 10.86% | 10.71% | 7.92% |
+| Topic-faithful recommendation labels | 99.58% | 99.77% | 99.78% |
+
+### Tools + Agent results
+
+The separate summary `runs/evaluation/agent/llm_judge_summary.json` was generated from the Agent answer files. Values below are pooled over returned items across the same 55 queries.
+
+| Metric | BM25 | Dense | Hybrid |
+|---|---:|---:|---:|
+| Incident relevance (mean, 0–2) | 1.538 | 1.479 | 1.549 |
+| Recommendation transferability (mean, 0–2) | 1.326 | 1.265 | 1.324 |
+| Evidence grounding (mean, 0–2) | 1.590 | 1.577 | 1.566 |
+| Unsupported claim rate | 9.28% | 6.54% | 8.92% |
+| Topic-faithful recommendation labels | 99.68% | 99.67% | 100.00% |
 
 ## 8. Tools, agent, and safety
 
@@ -265,8 +280,16 @@ uv run python scripts/run_answers.py --retriever hybrid
 Set the independent judge endpoint through `JUDGE_BASE_URL`, `JUDGE_MODEL`, and `JUDGE_API_KEY`, then run:
 
 ```bash
-uv run python scripts/evaluate_answers_llm_judge.py --workers 8
+# Plain AnswerPipeline answers -> runs/evaluation/
+uv run python scripts/evaluate_answers_llm_judge.py \
+  --agent no --output-dir runs/evaluation --workers 8
+
+# Tools + Agent answers -> runs/evaluation/agent/
+uv run python scripts/evaluate_answers_llm_judge.py \
+  --agent yes --output-dir runs/evaluation/agent --workers 8
 ```
+
+Always pass `--agent` and `--output-dir` explicitly so Agent and plain AnswerPipeline runs do not overwrite or mix their score and trace files.
 
 ### Run the Tools + Agent path
 
