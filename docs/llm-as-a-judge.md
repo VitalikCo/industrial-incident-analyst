@@ -94,11 +94,7 @@ as a zero score.
 
 ## Incident resolution
 
-The answer schema stores the incident **title**, not the ID, and the model sometimes
-paraphrases it. Resolution order: exact title, normalized title, the incident that owns the
-cited report documents, then fuzzy title match among those candidates. On the current run all
-767 returned incidents resolved (723 exact, 1 normalized, 8 by document, 35 fuzzy, 0
-unresolved).
+The answer schema currently stores a title rather than a stable incident ID. The evaluator resolves titles by exact match, normalized match, cited-document ownership and fuzzy title matching. In the current run, 767 returned incidents were resolved: 723 exact, 1 normalized, 8 by cited document and 35 by fuzzy title, with zero unresolved.
 
 ## Run
 

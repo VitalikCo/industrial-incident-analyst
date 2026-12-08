@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from retrieval.embeddings import Embedder, QdrantStore, chunk_point_id
+from retrieval.env import load_env_file
 from retrieval.index import ChunkIndex
 from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
 
@@ -48,6 +49,8 @@ def _payload(chunk: dict) -> dict:
 
 
 def main() -> int:
+    # A local .env is optional; exported variables and CLI flags keep precedence.
+    load_env_file()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default=None, help="Override OLLAMA_BASE_URL")
     parser.add_argument("--model", default=None, help="Override OLLAMA_MODEL")

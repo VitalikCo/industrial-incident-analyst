@@ -36,6 +36,10 @@ Qdrant lookups are vector-store queries, not model calls, and are not traced.
 | `scripts/embed_chunks.py` | `runs/traces/embed_chunks_traces.jsonl` | `runs/traces/embed_chunks_tracing_summary.json` |
 | `scripts/evaluate_answers_llm_judge.py` | `<output-dir>/llm_judge_traces.jsonl` | `<output-dir>/llm_judge_traces_summary.json` |
 
+`run_agent.py` uses the `{retriever}_adhoc_*` names instead of `{retriever}_*` when it
+is given a single `--query-text`, so an ad-hoc question never truncates the batch
+trace file.
+
 Each trace row is written and flushed immediately, so a crashed run keeps the
 calls it already made. `--resume` appends instead of truncating. A trace file is
 one JSON object per line:

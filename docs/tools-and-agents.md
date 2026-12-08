@@ -90,12 +90,23 @@ For a full batch:
 uv run python scripts/run_agent.py --retriever hybrid --resume
 ```
 
+To ask one ad-hoc question without a query-seed file, pass the text on the command line. `--query-id` is optional and defaults to `adhoc`:
+
+```bash
+uv run python scripts/run_agent.py --retriever dense \
+  --query-text "During restart of a process unit, pressure rose in a residue-treatment vessel and it ruptured."
+```
+
+`--query-text` and `--queries` are mutually exclusive, `--query-id` and `--query-ids` only apply to their own mode, and the ad-hoc text keeps the tool-input bounds (1–5,000 characters). Because the text is a shell argv value, quote it, and prefer `--query-text="..."` when it starts with `-`.
+
 Outputs:
 
 - `runs/answers/hybrid_agent_answers.jsonl`
 - `runs/answers/hybrid_agent_failures.jsonl`
 - `runs/traces/hybrid_agent_traces.jsonl` – one row per model call
 - `runs/traces/hybrid_agent_tracing_summary.json` – cost, latency and tokens
+
+An ad-hoc run writes the same four artifacts under a separate `{retriever}_adhoc` name (`runs/answers/dense_adhoc_agent_answers.jsonl`, `runs/traces/dense_adhoc_agent_traces.jsonl`, …) so it never overwrites the batch answers or truncates the batch trace file, and it prints the full answer JSON to stdout. `--output` / `--failures` still override the answers and failures paths; the trace paths follow the mode automatically.
 
 Other supported strategies: `bm25` and `dense`. Hybrid uses the existing reranker unless `--no-rerank` is passed. The command uses the existing `configs/llm.yaml` / `LLM_*` environment configuration.
 
@@ -107,7 +118,7 @@ Every model call made by the agent – the answer LLM, the embedder (dense/hybri
 ## Contract tests
 
 ```bash
-uv run pytest -q tests/test_tool_contracts.py tests/test_agent_orchestrator.py
+uv run pytest -q tests/test_tool_contracts.py tests/test_agent_orchestrator.py tests/test_run_agent_cli.py
 ```
 
-Tests cover source-case exclusion forwarding, input bounds, structured recommendation metadata, typed not-found errors and the fixed tool-call sequence. They use fake index/retrieval/LLM dependencies and require no running Qdrant, Ollama, or reranker service.
+Tests cover source-case exclusion forwarding, input bounds, structured recommendation metadata, typed not-found errors, the fixed tool-call sequence, and the CLI contract (ad-hoc `--query-text` vs batch `--queries`, including the separate `{retriever}_adhoc` artifact paths). They use fake index/retrieval/LLM dependencies and require no running Qdrant, Ollama, or reranker service.

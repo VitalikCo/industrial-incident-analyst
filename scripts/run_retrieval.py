@@ -22,6 +22,7 @@ from pathlib import Path
 
 from retrieval.bm25 import BM25Retriever
 from retrieval.dense import DenseRetriever
+from retrieval.env import load_env_file
 from retrieval.hybrid import HybridRetriever
 from retrieval.index import ChunkIndex, read_jsonl
 from retrieval.tracing import configure_tracer, format_trace_line, summarize, trace_scope
@@ -41,6 +42,8 @@ def _build_retriever(name: str, index: ChunkIndex, rerank: bool = True):
 
 
 def main() -> int:
+    # A local .env is optional; exported variables and CLI flags keep precedence.
+    load_env_file()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--queries", type=Path, default=DEFAULT_QUERIES, help="Path to query_seeds.jsonl")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output JSONL path")
