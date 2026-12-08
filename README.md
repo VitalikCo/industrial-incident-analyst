@@ -14,181 +14,14 @@ An evidence-grounded decision-support system for finding similar historical indu
 
 The system is read-only. It does not control plant equipment, change work orders, approve safety actions, or replace a qualified engineer's investigation and judgment.
 
-- Python 3.11–3.13
-- `uv` (recommended)
-- Internet access for initial data collection and for pulling the models
-- Docker (for Qdrant and the reranker), or the same services reachable elsewhere
-- [Ollama](https://ollama.com) with the `bge-m3` embedding model pulled (~1.2 GB)
-- An [OI]-compatible chat-completions endpoint for answer generation and the LLM judge
-- ~500 MB for the committed corpus and chunk store, plus room for the Qdrant index and the model weights (`bge-m3` ≈ 1.2 GB, `bge-reranker-v2-m3` ≈ 1.1 GB)
-- Optional: an NVIDIA GPU for the reranker. Without one, drop `--gpus all` and use `--dtype float32` (slower, still works)
-
-## External services
-
-Three local services back the vector-based stages. Only the offline test suite and BM25 retrieval run without them.
-
-| Stage | Qdrant `:6333` | Ollama `:11434` | Reranker `:7997` | LLM endpoint |
-|---|:--:|:--:|:--:|:--:|
-| `uv run pytest -q` | – | – | – | – |
-| `run_retrieval.py --retriever bm25` | – | – | – | – |
-| `run_answers.py` / `run_agent.py --retriever bm25` | – | – | – | required |
-| `run_retrieval.py --retriever dense` | required | required | – | – |
-| `run_answers.py` / `run_agent.py --retriever dense` | required | required | – | required |
-| `--retriever hybrid` (the default for `run_agent.py`) | required | required | required | answers only |
-| `evaluate_answers_llm_judge.py` | – | – | – | required (`JUDGE_*`, **paid**) |
-
-### Qdrant (vector store)
-
-```bash
-docker run --rm -p 6333:6333 -p 6334:6334 \
-  -v "${PWD}/qdrant_storage:/qdrant/storage" \
-  qdrant/qdrant
-
-curl http://localhost:6333/collections      # -> {"result":{"collections":[]}}
-```
-
-The `csb_chunks` collection is **not** versioned in Git. Create it with `scripts/embed_chunks.py` (see [End-to-end run order](#end-to-end-run-order)) before running dense or hybrid retrieval.
-
-### Ollama (embeddings)
-
-```bash
-ollama serve
-ollama pull bge-m3
-
-curl http://localhost:11434/v1/embeddings \
-  -H "Content-Type: application/json" \
-  -d '{"model": "bge-m3", "input": "smoke test"}'
-```
-
-`bge-m3` returns 1,024-dimension vectors, which must match `vector_size` in `configs/embeddings.yaml`. The embedder also accepts `LLM_BASE_URL` as a fallback endpoint, so one Ollama instance can serve both the embedder and the answer pipeline.
-
-### Reranker (Infinity)
-
-The cross-encoder `BAAI/bge-reranker-v2-m3` is served by [Infinity](https://github.com/michaelfeil/infinity), which exposes the Cohere-compatible `/rerank` endpoint that the hybrid retriever calls:
-
-```bash
-docker run --gpus all \
-  -v $PWD/data:/app/.cache \
-  -e HF_TOKEN=$HF_TOKEN \
-  -p "7997":"7997" \
-  michaelf34/infinity:0.0.68 \
-  v2 --model-id BAAI/bge-reranker-v2-m3 \
-     --revision "main" \
-     --dtype float16 \
-     --batch-size 32 \
-     --engine torch \
-     --port 7997
-```
-
-Verify it before running hybrid retrieval:
-
-```bash
-curl http://localhost:7997/rerank \
-  -H "Content-Type: application/json" \
-  -d '{"model": "BAAI/bge-reranker-v2-m3", "query": "pressure vessel rupture", "documents": ["a relief valve failed", "a truck overturned"]}'
-```
-
-- The first request after start can take minutes while the model loads; `timeout_seconds: 600` in `configs/reranker.yaml` exists to absorb that cold start.
-- On a CPU-only host, drop `--gpus all` and use `--dtype float32`.
-- To run hybrid retrieval without the service, pass `--no-rerank` (RRF-only ablation). See [docs/reranker.md](docs/reranker.md).
-
-### LLM endpoints
-
-Answer generation and the LLM judge each need an [OI]-compatible chat-completions endpoint. The `llm` and `llm_as_a_judge` blocks in `configs/llm.yaml` ship **empty on purpose**, so both endpoints must be supplied through `LLM_*` / `JUDGE_*` environment variables (or the matching CLI flags). The judge is the only paid model in this project.
+## 2. Data sources and corpus snapshot
 
 The project uses public CSB investigation reports and the CSB recommendation register:
 
 - [CSB completed investigations](https://www.csb.gov/investigations/completed-investigations/)
 - [CSB recommendations and status statistics](https://www.csb.gov/recommendations/statistics/)
 
-## Configuration
-
-Every client resolves its endpoint as **CLI flag > environment variable > `configs/*.yaml`**.
-
-| Variable | Used by | Default / config file |
-|---|---|---|
-| `QDRANT_URL` | dense and hybrid retrieval, `embed_chunks.py` | `http://localhost:6333` (`configs/embeddings.yaml`) |
-| `OLLAMA_BASE_URL` | embedder | `http://localhost:11434/v1` (`configs/embeddings.yaml`) |
-| `OLLAMA_MODEL` | embedder | `bge-m3` |
-| `OLLAMA_API_KEY` | embedder | unused for local Ollama |
-| `RERANKER_BASE_URL` | hybrid retrieval, agent | `http://localhost:7997` (`configs/reranker.yaml`) |
-| `RERANKER_MODEL` | reranker | `BAAI/bge-reranker-v2-m3` |
-| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | answer pipeline, agent | `llm` block of `configs/llm.yaml` (empty) |
-| `JUDGE_BASE_URL` / `JUDGE_MODEL` / `JUDGE_API_KEY` | `evaluate_answers_llm_judge.py` | `llm_as_a_judge` block of `configs/llm.yaml` (empty) |
-
-`.env.example` lists every variable with its local default. Copy it to `.env` and the command-line scripts load it automatically (`scripts/retrieval/env.py`, no extra dependency):
-
-```bash
-cp .env.example .env      # then edit the values
-```
-
-Precedence, highest first: **CLI flag → exported shell variable → `.env` → `configs/*.yaml`**. A variable already exported in your shell is never overwritten by the file, and `.env` is optional — without it everything falls back to `configs/*.yaml`. `.env` is already in `.gitignore`; never commit real credentials.
-
-### Running without API keys
-
-Only answer generation and the LLM judge need a model endpoint, and only the judge is paid. Everything else runs with no keys at all:
-
-| Works with no keys | Needs a model endpoint |
-|---|---|
-| `uv run pytest -q` | `run_answers.py` |
-| `run_retrieval.py --retriever bm25` | `run_agent.py` (all retrievers) |
-| `run_retrieval.py --retriever dense` (Ollama + Qdrant only) | `evaluate_answers_llm_judge.py` (**paid**) |
-| `run_retrieval.py --retriever hybrid` (Ollama + Qdrant + reranker) | |
-| `evaluate_security.py`, `evaluate_retrieval.py` | |
-
-For the answer pipeline without an API key, point `LLM_*` at the local Ollama instance that already serves the embedder — this is what `.env.example` does by default:
-
-```bash
-ollama pull llama3.1:8b
-# .env: LLM_BASE_URL=http://localhost:11434/v1, LLM_MODEL=llama3.1:8b, LLM_API_KEY=not-needed
-```
-
-Leave `JUDGE_*` empty until you have a paid judge endpoint; only `evaluate_answers_llm_judge.py` reads it.
-
-### Shell examples
-
-The commands in this README assume a POSIX shell (bash/zsh). In PowerShell, set the same variables with `$env:`:
-
-```powershell
-$env:QDRANT_URL = "http://localhost:6333"
-$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
-$env:LLM_BASE_URL = "http://localhost:11434/v1"
-$env:LLM_MODEL = "llama3.1:8b"
-```
-
-## End-to-end run order
-
-From a clean clone, with the services above running:
-
-```bash
-# 1. Install
-uv sync
-
-# 2. Offline smoke test: no Qdrant, Ollama, reranker or LLM endpoint needed
-uv run pytest -q
-
-# 3. Build the vector index (mandatory: the Qdrant collection is not versioned)
-uv run python scripts/embed_chunks.py --limit 2      # smoke test
-uv run python scripts/embed_chunks.py --resume       # full run
-curl http://localhost:6333/collections/csb_chunks    # points_count must match the chunk count
-
-# 4. Retrieval, one strategy at a time
-uv run python scripts/run_retrieval.py --retriever bm25
-uv run python scripts/run_retrieval.py --retriever dense
-uv run python scripts/run_retrieval.py --retriever hybrid
-
-# 5. Answers and the agent (need an LLM endpoint)
-uv run python scripts/run_answers.py --retriever hybrid --limit 2
-uv run python scripts/run_agent.py --retriever hybrid --limit 2
-
-# 6. Evaluation
-uv run python scripts/evaluate_retrieval.py
-uv run python scripts/evaluate_answers_llm_judge.py   # paid judge
-```
-
-Step 3 is the only stage that must run on every machine: collection, catalog building and parsing are already reflected in the committed data.
-
-## Collect the initial local snapshot
+The repository contains a frozen local snapshot of source files and derived catalogs. Counts below are taken from the committed catalog and parsing summaries.
 
 | Data component | Snapshot count |
 |---|---:|
@@ -266,14 +99,7 @@ Every returned recommendation is linked to the corresponding historical incident
 
 ## 5. Golden set and annotation
 
-The snapshot is committed: `data/raw/reports/` (the source report PDFs), `data/raw/recommendations/` (workbook plus download metadata), `data/processed/` (manifest, catalogs, `pdf_content_audit.*`, the `chunk_store/`), `data/golden/` and `runs/`. A fresh clone therefore already contains the corpus and the chunk store, and only the Qdrant index has to be rebuilt locally.
-
-What this means in practice:
-
-- Re-running `scripts/collect_csb.py`, `scripts/build_document_catalog.py` or `scripts/parse_csb_documents.py` is optional. Do it only when you intend to regenerate the data, and expect large diffs.
-- The repository is large (a ~430 MB Git pack). Make sure you have disk space and time to clone it.
-- `data/raw/` is currently **not** excluded by `.gitignore` (those rules are commented out), so new downloads are tracked by default. Change `.gitignore` deliberately rather than assuming large files are skipped.
-- Keep a separate local backup of the downloaded data before the course checkpoint. Do not commit credentials or `.env` files.
+The frozen evaluation set contains:
 
 - **55 approved query scenarios** derived from 55 distinct source investigations;
 - **969 pooled query–incident relevance judgments**;
@@ -364,15 +190,88 @@ Run `uv run python scripts/evaluate_security.py` for the deterministic adversari
 
 ## 9. Models and external services
 
-Model endpoints are configured through `configs/llm.yaml` and environment variables:
+Model endpoints are configured through `configs/llm.yaml`, `configs/embeddings.yaml`, `configs/reranker.yaml`, and environment variables:
 
 - Generation: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`.
 - Judge: `JUDGE_BASE_URL`, `JUDGE_MODEL`, `JUDGE_API_KEY`.
 - Embeddings: Ollama-compatible `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default model `bge-m3`).
 - Vector store: Qdrant at `QDRANT_URL` (default `http://localhost:6333`), collection `csb_chunks`.
-- Reranker: local Cohere-compatible `POST /rerank` endpoint (default `http://localhost:7997`), model `BAAI/bge-reranker-v2-m3`.
+- Reranker: local Cohere-compatible `POST /rerank` endpoint, configured by `RERANKER_BASE_URL` (default `http://localhost:7997`) and `RERANKER_MODEL` (default `BAAI/bge-reranker-v2-m3`).
 
 The repository contains the reranker client and its endpoint contract, but not the server implementation. A compatible reranker service must be running before the default Hybrid configuration can be executed. The generation and judge model IDs must be set explicitly in the environment/configuration; the saved answer/judge summaries do not identify the exact model versions used for those runs.
+
+### External services
+
+Three local services back the vector-based stages. Only the offline test suite and BM25 retrieval run without them.
+
+| Stage | Qdrant `:6333` | Ollama `:11434` | Reranker `:7997` | LLM endpoint |
+|---|:--:|:--:|:--:|:--:|
+| `uv run pytest -q` | – | – | – | – |
+| `run_retrieval.py --retriever bm25` | – | – | – | – |
+| `run_answers.py` / `run_agent.py --retriever bm25` | – | – | – | required |
+| `run_retrieval.py --retriever dense` | required | required | – | – |
+| `run_answers.py` / `run_agent.py --retriever dense` | required | required | – | required |
+| `--retriever hybrid` (the default for `run_agent.py`) | required | required | required | required |
+| `evaluate_answers_llm_judge.py` | – | – | – | required (`JUDGE_*`, **paid**) |
+
+### Qdrant (vector store)
+
+```bash
+docker run --rm -p 6333:6333 -p 6334:6334 \
+  -v "${PWD}/qdrant_storage:/qdrant/storage" \
+  qdrant/qdrant
+
+curl http://localhost:6333/collections      # -> {"result":{"collections":[]}}
+```
+
+The `csb_chunks` collection is **not** versioned in Git. Create it with `scripts/embed_chunks.py` (see [Build the dense index](#build-the-dense-index)) before running dense or hybrid retrieval.
+
+### Ollama (embeddings)
+
+```bash
+ollama serve
+ollama pull bge-m3
+
+curl http://localhost:11434/v1/embeddings \
+  -H "Content-Type: application/json" \
+  -d '{"model": "bge-m3", "input": "smoke test"}'
+```
+
+`bge-m3` returns 1,024-dimension vectors, which must match `vector_size` in `configs/embeddings.yaml`. The embedder also accepts `LLM_BASE_URL` as a fallback endpoint, so one Ollama instance can serve both the embedder and the answer pipeline.
+
+### Reranker (Infinity)
+
+The cross-encoder `BAAI/bge-reranker-v2-m3` is served by [Infinity](https://github.com/michaelfeil/infinity), which exposes the Cohere-compatible `/rerank` endpoint that the hybrid retriever calls:
+
+```bash
+docker run --gpus all \
+  -v $PWD/data:/app/.cache \
+  -e HF_TOKEN=$HF_TOKEN \
+  -p "7997":"7997" \
+  michaelf34/infinity:0.0.68 \
+  v2 --model-id BAAI/bge-reranker-v2-m3 \
+     --revision "main" \
+     --dtype float16 \
+     --batch-size 32 \
+     --engine torch \
+     --port 7997
+```
+
+Verify it before running hybrid retrieval:
+
+```bash
+curl http://localhost:7997/rerank \
+  -H "Content-Type: application/json" \
+  -d '{"model": "BAAI/bge-reranker-v2-m3", "query": "pressure vessel rupture", "documents": ["a relief valve failed", "a truck overturned"]}'
+```
+
+- The first request after start can take minutes while the model loads; `timeout_seconds: 600` in `configs/reranker.yaml` exists to absorb that cold start.
+- On a CPU-only host, drop `--gpus all` and use `--dtype float32`.
+- To run hybrid retrieval without the service, pass `--no-rerank` (RRF-only ablation). See [docs/reranker.md](docs/reranker.md).
+
+### LLM endpoints
+
+Answer generation and the LLM judge each need an OpenAI-compatible chat-completions endpoint. The `llm` and `llm_as_a_judge` blocks in `configs/llm.yaml` ship **empty on purpose**, so both endpoints must be supplied through `LLM_*` / `JUDGE_*` environment variables (or the matching CLI flags). The judge is the only paid model in this project.
 
 ## 10. Setup and commands
 
@@ -380,11 +279,15 @@ The repository contains the reranker client and its endpoint contract, but not t
 
 - Python 3.11–3.13
 - [`uv`](https://docs.astral.sh/uv/)
+- Internet access for initial data collection and for pulling the models
+- Docker (for Qdrant and the reranker), or the same services reachable elsewhere
 - Qdrant for dense retrieval
-- Ollama or another OpenAI-compatible embedding endpoint serving `bge-m3`
 - A local reranker service for reranked Hybrid retrieval
-- An OpenAI-compatible generation endpoint
 - An independent judge endpoint for answer-level evaluation
+- [Ollama](https://ollama.com) with the `bge-m3` embedding model pulled (~1.2 GB)
+- An OpenAI-compatible chat-completions endpoint for answer generation and the LLM judge
+- ~500 MB for the committed corpus and chunk store, plus room for the Qdrant index and the model weights (`bge-m3` ≈ 1.2 GB, `bge-reranker-v2-m3` ≈ 1.1 GB)
+- Optional: an NVIDIA GPU for the reranker. Without one, drop `--gpus all` and use `--dtype float32` (slower, still works)
 
 ### Install dependencies and run tests
 
@@ -392,6 +295,62 @@ The repository contains the reranker client and its endpoint contract, but not t
 uv sync
 uv run pytest -q
 uv run ruff check scripts tests
+```
+
+
+### Configuration
+
+Every client resolves its endpoint as **CLI flag > environment variable > `configs/*.yaml`**.
+
+| Variable | Used by | Default / config file |
+|---|---|---|
+| `QDRANT_URL` | dense and hybrid retrieval, `embed_chunks.py` | `http://localhost:6333` (`configs/embeddings.yaml`) |
+| `OLLAMA_BASE_URL` | embedder | `http://localhost:11434/v1` (`configs/embeddings.yaml`) |
+| `OLLAMA_MODEL` | embedder | `bge-m3` |
+| `OLLAMA_API_KEY` | embedder | unused for local Ollama |
+| `RERANKER_BASE_URL` | hybrid retrieval, agent | `http://localhost:7997` (`configs/reranker.yaml`) |
+| `RERANKER_MODEL` | reranker | `BAAI/bge-reranker-v2-m3` |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | answer pipeline, agent | `llm` block of `configs/llm.yaml` (empty) |
+| `JUDGE_BASE_URL` / `JUDGE_MODEL` / `JUDGE_API_KEY` | `evaluate_answers_llm_judge.py` | `llm_as_a_judge` block of `configs/llm.yaml` (empty) |
+
+`.env.example` lists every variable with its local default. Copy it to `.env` and the command-line scripts load it automatically (`scripts/retrieval/env.py`, no extra dependency):
+
+```bash
+cp .env.example .env      # then edit the values
+```
+
+Precedence, highest first: **CLI flag → exported shell variable → `.env` → `configs/*.yaml`**. A variable already exported in your shell is never overwritten by the file, and `.env` is optional — without it everything falls back to `configs/*.yaml`. `.env` is already in `.gitignore`; never commit real credentials.
+
+### Running without API keys
+
+Only answer generation and the LLM judge need a model endpoint, and only the judge is paid. Everything else runs with no keys at all:
+
+| Works with no keys | Needs a model endpoint |
+|---|---|
+| `uv run pytest -q` | `run_answers.py` |
+| `run_retrieval.py --retriever bm25` | `run_agent.py` (all retrievers) |
+| `run_retrieval.py --retriever dense` (Ollama + Qdrant only) | `evaluate_answers_llm_judge.py` (**paid**) |
+| `run_retrieval.py --retriever hybrid` (Ollama + Qdrant + reranker) | |
+| `evaluate_security.py`, `evaluate_retrieval.py` | |
+
+For the answer pipeline without an API key, point `LLM_*` at the local Ollama instance that already serves the embedder — this is what `.env.example` does by default:
+
+```bash
+ollama pull llama3.1:8b
+# .env: LLM_BASE_URL=http://localhost:11434/v1, LLM_MODEL=llama3.1:8b, LLM_API_KEY=not-needed
+```
+
+Leave `JUDGE_*` empty until you have a paid judge endpoint; only `evaluate_answers_llm_judge.py` reads it.
+
+#### Shell examples
+
+The commands in this README assume a POSIX shell (bash/zsh). In PowerShell, set the same variables with `$env:`:
+
+```powershell
+$env:QDRANT_URL = "http://localhost:6333"
+$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
+$env:LLM_BASE_URL = "http://localhost:11434/v1"
+$env:LLM_MODEL = "llama3.1:8b"
 ```
 
 ### Validate and rebuild the local corpus
@@ -443,7 +402,29 @@ Only the judge (`openai/gpt-oss-120b`) is paid, so the answer pipeline reports `
 
 ### Generate and evaluate answers
 
-## Running the agent
+Set `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY`, then run each answer configuration:
+
+```bash
+uv run python scripts/run_answers.py --retriever bm25
+uv run python scripts/run_answers.py --retriever dense
+uv run python scripts/run_answers.py --retriever hybrid
+```
+
+Set the independent judge endpoint through `JUDGE_BASE_URL`, `JUDGE_MODEL`, and `JUDGE_API_KEY`, then run:
+
+```bash
+# Plain AnswerPipeline answers -> runs/evaluation/
+uv run python scripts/evaluate_answers_llm_judge.py \
+  --agent no --output-dir runs/evaluation --workers 8
+
+# Tools + Agent answers -> runs/evaluation/agent/
+uv run python scripts/evaluate_answers_llm_judge.py \
+  --agent yes --output-dir runs/evaluation/agent --workers 8
+```
+
+Always pass `--agent` and `--output-dir` explicitly so Agent and plain AnswerPipeline runs do not overwrite or mix their score and trace files.
+
+### Run the Tools + Agent path
 
 The deterministic Tools + Agent orchestrator runs over the golden query seeds:
 
@@ -461,30 +442,34 @@ uv run python scripts/run_agent.py --retriever dense \
 
 `--query-text` and `--queries` are mutually exclusive. An ad-hoc run writes `runs/answers/{retriever}_adhoc_agent_answers.jsonl`, `runs/answers/{retriever}_adhoc_agent_failures.jsonl` and `runs/traces/{retriever}_adhoc_agent_traces.jsonl`, so it never overwrites the batch outputs, and it prints the full answer JSON to stdout. See [docs/tools-and-agents.md](docs/tools-and-agents.md).
 
-## Document Parsing and chunk store
-
-Set the independent judge endpoint through `JUDGE_BASE_URL`, `JUDGE_MODEL`, and `JUDGE_API_KEY`, then run:
-
-```bash
-# First run a small smoke test against a document with a local text source.
-uv run python scripts/parse_csb_documents.py --document-id CSB-6203 --limit-pages 4 --output-dir runs/parser_smoke
-uv run python scripts/validate_chunk_store.py --store-dir runs/parser_smoke
-
-# Tools + Agent answers -> runs/evaluation/agent/
-uv run python scripts/evaluate_answers_llm_judge.py \
-  --agent yes --output-dir runs/evaluation/agent --workers 8
-```
-
-Always pass `--agent` and `--output-dir` explicitly so Agent and plain AnswerPipeline runs do not overwrite or mix their score and trace files.
-
-### Run the Tools + Agent path
-
 `run_agent.py` processes the approved golden queries. To call the agent with an ad-hoc incident description from Python:
 
 ```python
 from agents.incident_analyst import IndustrialIncidentAnalystAgent
 
-## Troubleshooting
+agent = IndustrialIncidentAnalystAgent()
+answer = agent.run(
+    {
+        "query_id": "demo-001",
+        "query_text": (
+            "A process vessel released a flammable liquid during restart, "
+            "forming a vapor cloud that ignited."
+        ),
+    },
+    strategy="hybrid",
+    top_k=5,
+)
+print(answer)
+```
+
+### Run the security evaluation
+
+```bash
+uv run python scripts/evaluate_security.py
+uv run pytest -q tests/test_security.py tests/test_tool_contracts.py tests/test_agent_orchestrator.py
+```
+
+### Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -494,15 +479,6 @@ from agents.incident_analyst import IndustrialIncidentAnalystAgent
 | `RuntimeError: Reranker request failed after 3 attempts` | the service on `:7997` is down or still loading the model | start Infinity, wait for the cold start, or pass `--no-rerank` |
 | dense or hybrid returns few or no incidents | the `csb_chunks` collection is empty or only partially embedded | re-run `scripts/embed_chunks.py --resume` and check `points_count` |
 | a model call is traced with `"pricing_known": false` | the model name is missing from `configs/pricing.yaml` | add the price, or accept cost 0 for a local model |
-
-## Safety and Security
-
-### Run the security evaluation
-
-```bash
-uv run python scripts/evaluate_security.py
-uv run pytest -q tests/test_security.py tests/test_tool_contracts.py tests/test_agent_orchestrator.py
-```
 
 ## 11. Repository contents
 

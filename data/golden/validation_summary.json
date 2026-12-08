@@ -8,7 +8,7 @@
   "queries_with_no_judged_relevant_case": 0,
   "queries_ready_for_ranking_metrics": 55,
   "reference_answer_records": 55,
-  "positive_relevance_cases_missing_reference_answers": 839,
+  "positive_relevance_cases_missing_reference_answers": 0,
   "structurally_valid": true,
   "ready_for_evaluation": true,
   "errors": [],
