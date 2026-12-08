@@ -5,7 +5,7 @@ the vectors in Qdrant so a Dense (and later Hybrid) retriever can query them.
 
 ## What gets embedded
 
-Only chunks with `retrieval_eligible: true` are embedded — the **child** `text`
+Only chunks with `retrieval_eligible: true` are embedded – the **child** `text`
 and `table` chunks (11,266 in the current store). The `section_parent` chunks
 are whole-section context records and are **not** retrieval units, so they are
 not embedded. Each embedded point still carries its `parent_chunk_id` in the
@@ -44,10 +44,10 @@ uv run python scripts/embed_chunks.py
 
 Useful flags:
 
-- `--resume` — skip chunk IDs already present in the collection (append mode).
-- `--limit N` — embed only the first N chunks.
-- `--batch-size N` — chunks embedded/upserted per batch (default 128).
-- `--base-url/--model/--api-key/--qdrant-url/--collection/--vector-size` —
+- `--resume` – skip chunk IDs already present in the collection (append mode).
+- `--limit N` – embed only the first N chunks.
+- `--batch-size N` – chunks embedded/upserted per batch (default 128).
+- `--base-url/--model/--api-key/--qdrant-url/--collection/--vector-size` –
   override the environment variables / config.
 
 ## Pause and resume
