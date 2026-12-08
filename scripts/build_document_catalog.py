@@ -61,8 +61,6 @@ DATE_IN_LABEL_RE = re.compile(
 )
 EXPLICIT_MAPPING_STATUSES = {"explicit_override", "explicit_alias_override"}
 
-# These labels are carried forward from the source-check proposal sheet. They are
-# machine-applied candidates, not human approvals and not calibrated probabilities.
 AUTOMATIC_CLASSIFICATION_MAP = {
     "primary_report": ("investigation_report", "primary_incident_evidence", True, "en"),
     "supplementary_case_study": (
@@ -434,7 +432,6 @@ def _truthy(value: Any) -> bool:
 
 
 def read_classification_candidates(path: Path) -> dict[str, dict[str, Any]]:
-    """Read source-backed machine classification candidates keyed by document ID."""
     if not path.exists():
         raise FileNotFoundError(
             f"Classification candidate table not found: {path}. "
@@ -470,13 +467,6 @@ def apply_automatic_classifications(
     *,
     two_digit_year_pivot: int = 30,
 ) -> None:
-    """Apply non-human document classifications without upgrading candidate links.
-
-    The candidate table contains machine-generated, source-backed proposals. Their
-    incident IDs stay in ``candidate_incident_ids``; explicit config overrides stay
-    in ``incident_ids``. English retrieval eligibility is independent of the
-    source-case exclusion set, which also includes translations and excluded studies.
-    """
     for record in records:
         doc_id = record.get("document_id")
         row = candidates.get(str(doc_id))
@@ -1322,17 +1312,6 @@ def main() -> int:
             str(OUT_INCIDENTS_JSONL), str(OUT_INCIDENTS_CSV),
             str(OUT_RECOMMENDATIONS_JSONL), str(OUT_RECOMMENDATIONS_CSV),
         ],
-        "important_note": (
-            "Document-level manual review is not part of the workflow. Candidate classifications and "
-            "candidate incident mappings are machine-applied from source-check metadata and remain "
-            "explicitly provisional; only configs/document_overrides.yaml mappings are marked as "
-            "explicit overrides. Source-case exclusion uses the whole investigation key and includes "
-            "all catalogued sibling documents plus the union of linked recommendation IDs. For a "
-            "multi-event investigation this can over-exclude sibling events, intentionally favoring "
-            "leakage prevention. Recommendation incident_ids contains explicit/verified links only; "
-            "candidate_incident_ids retains automatic candidate links. Recommendation statuses are "
-            "always tied to the dated source workbook snapshot."
-        ),
     }
     OUT_SUMMARY.write_text(json.dumps(summary, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False, default=str))
