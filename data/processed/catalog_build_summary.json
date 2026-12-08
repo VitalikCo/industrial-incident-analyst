@@ -45,6 +45,5 @@
     "/home/vital/projects/industrial-incident-analyst/data/processed/incident_catalog.csv",
     "/home/vital/projects/industrial-incident-analyst/data/processed/recommendation_catalog.jsonl",
     "/home/vital/projects/industrial-incident-analyst/data/processed/recommendation_catalog.csv"
-  ],
-  "important_note": "Document-level manual review is not part of the workflow. Candidate classifications and candidate incident mappings are machine-applied from source-check metadata and remain explicitly provisional; only configs/document_overrides.yaml mappings are marked as explicit overrides. Source-case exclusion uses the whole investigation key and includes all catalogued sibling documents plus the union of linked recommendation IDs. For a multi-event investigation this can over-exclude sibling events, intentionally favoring leakage prevention. Recommendation incident_ids contains explicit/verified links only; candidate_incident_ids retains automatic candidate links. Recommendation statuses are always tied to the dated source workbook snapshot."
+  ]
 }

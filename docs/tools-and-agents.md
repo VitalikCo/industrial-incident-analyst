@@ -53,13 +53,13 @@ This is the required structured-data query tool. It uses the existing `Recommend
 
 Both tools return a typed `ToolError` instead of raising unhandled errors to the agent. Codes:
 
-- `INVALID_INPUT` — Pydantic input validation failed;
-- `INDEX_UNAVAILABLE` — local index/catalog files cannot be loaded;
-- `INCIDENT_NOT_FOUND` — incident ID is not in the catalog;
-- `DEPENDENCY_UNAVAILABLE` — transient embedding, Qdrant, reranker, connection or timeout error (`retryable=true`);
-- `RETRIEVAL_FAILED` / `RECOMMENDATION_LOOKUP_FAILED` — operation failed for a non-transient reason;
-- `OUTPUT_LIMIT_EXCEEDED` — serialized tool output exceeded 30,000 characters;
-- `INTERNAL_ERROR` — answer generation or final schema validation failed.
+- `INVALID_INPUT` – Pydantic input validation failed;
+- `INDEX_UNAVAILABLE` – local index/catalog files cannot be loaded;
+- `INCIDENT_NOT_FOUND` – incident ID is not in the catalog;
+- `DEPENDENCY_UNAVAILABLE` – transient embedding, Qdrant, reranker, connection or timeout error (`retryable=true`);
+- `RETRIEVAL_FAILED` / `RECOMMENDATION_LOOKUP_FAILED` – operation failed for a non-transient reason;
+- `OUTPUT_LIMIT_EXCEEDED` – serialized tool output exceeded 30,000 characters;
+- `INTERNAL_ERROR` – answer generation or final schema validation failed.
 
 Bounds: query 5,000 characters; retrieval top-k 10; chunk cutoff 600; evidence 2 chunks per incident × 500 characters; recommendation top-k 5 × 900 characters; total serialized tool output 30,000 characters; final agent context 40,000 characters.
 
@@ -103,8 +103,8 @@ Outputs:
 
 - `runs/answers/hybrid_agent_answers.jsonl`
 - `runs/answers/hybrid_agent_failures.jsonl`
-- `runs/traces/hybrid_agent_traces.jsonl` — one row per model call
-- `runs/traces/hybrid_agent_tracing_summary.json` — cost, latency and tokens
+- `runs/traces/hybrid_agent_traces.jsonl` – one row per model call
+- `runs/traces/hybrid_agent_tracing_summary.json` – cost, latency and tokens
 
 An ad-hoc run writes the same four artifacts under a separate `{retriever}_adhoc` name (`runs/answers/dense_adhoc_agent_answers.jsonl`, `runs/traces/dense_adhoc_agent_traces.jsonl`, …) so it never overwrites the batch answers or truncates the batch trace file, and it prints the full answer JSON to stdout. `--output` / `--failures` still override the answers and failures paths; the trace paths follow the mode automatically.
 
@@ -112,7 +112,7 @@ Other supported strategies: `bm25` and `dense`. Hybrid uses the existing reranke
 
 ## Tracing, cost and latency
 
-Every model call made by the agent — the answer LLM, the embedder (dense/hybrid) and the reranker (hybrid) — is traced by `retrieval/tracing.py`. Each call records its latency, the token usage reported by the provider, and its cost from `configs/pricing.yaml`. The per-query console line and the `tracing` block of the run summary report the totals; the judge is the only paid model, so agent runs report `0` RUB. See [observability.md](observability.md).
+Every model call made by the agent – the answer LLM, the embedder (dense/hybrid) and the reranker (hybrid) – is traced by `retrieval/tracing.py`. Each call records its latency, the token usage reported by the provider, and its cost from `configs/pricing.yaml`. The per-query console line and the `tracing` block of the run summary report the totals; the judge is the only paid model, so agent runs report `0` RUB. See [observability.md](observability.md).
 
 
 ## Contract tests
