@@ -1,8 +1,8 @@
-# Data card — CSB industrial incident corpus
+# Data Card – CSB Industrial Incident Corpus
 
 ## Purpose
 
-Support retrieval and evidence-grounded analysis of historical industrial incidents investigated by the U.S. Chemical Safety and Hazard Investigation Board (CSB).
+The corpus supports retrieval and evidence-grounded analysis of historical industrial incidents investigated by the U.S. Chemical Safety and Hazard Investigation Board (CSB).
 
 ## Sources
 
@@ -11,24 +11,25 @@ Support retrieval and evidence-grounded analysis of historical industrial incide
 
 ## Unit of data
 
-The primary unit is one CSB investigation and its explicitly linked final report PDF. Recommendations are also stored in a separate official spreadsheet and linked to investigations by recommendation identifier where possible.
+The primary analytical unit is a historical incident. One incident may be represented by multiple source documents, including a final report, volumes, appendices, translations and summaries. Investigation, incident, document and recommendation identifiers are maintained separately in the catalog.
 
-## Collection procedure
+## Snapshot and collection
 
-The collection script follows the CSB archive pagination, parses investigation detail pages, downloads only PDFs whose page link is explicitly labelled as a final report, and computes SHA-256 checksums. The recommendations spreadsheet URL is discovered from the official CSB recommendations statistics page rather than hard-coded.
+The repository contains a frozen source snapshot, including CSB PDF publications and the official recommendation workbook. The collector records source URLs, metadata, local paths and SHA-256 checksums. The workbook included in the current catalog is dated 2026-09-16; recommendation statuses must be interpreted relative to that snapshot.
 
 ## Known limitations
 
-- The archive may include studies or records without a downloadable final investigation report; these remain visible in the manifest but are not automatically treated as report PDFs.
-- Some detail pages may expose multiple documents or use changed page markup. Failed or ambiguous cases remain flagged in the manifest/audit and are not silently promoted into retrieval. Source-specific corrections live in `configs/document_overrides.yaml`.
-- The recommendation spreadsheet is a snapshot and may change after collection.
-- The corpus represents CSB-investigated incidents, not all industrial accidents.
-- CSB reports vary in layout, length, tables, scanned content, and terminology.
+- The corpus contains selected CSB-investigated incidents, not all industrial accidents.
+- Some archive entries are studies or supplementary publications rather than standalone final incident reports.
+- CSB reports vary in layout, length, tables, scanned pages and terminology.
+- Catalog mappings distinguish explicit/verified links from candidate links. Candidate links are useful for retrieval and conservative source-case exclusion but are not verified incident annotations.
+- Source-case exclusion is limited to the documents and recommendation records represented in the local snapshot.
+- Recommendation statuses may change after the workbook snapshot date.
 
-## Intended use and prohibited interpretation
+## Intended use
 
-The corpus supports academic retrieval and decision support. The system must not present itself as a regulator, certified investigator, or replacement for a qualified process-safety professional. It must not invent causal findings or recommendations.
+The corpus supports academic retrieval and decision support. It is not a regulatory database, certified investigation, or replacement for a qualified process-safety professional. The system must not invent causal findings or recommendations.
 
 ## Reproducibility
 
-Record the collection timestamp, source URLs, SHA-256 checksums, software version, and a copy of the downloaded recommendation spreadsheet. Keep local source files backed up before the project checkpoint.
+The repository tracks its source data and derived artifacts. Preserve the manifest, source URLs, checksums, recommendation workbook and catalog build summaries when refreshing the corpus. Record the code revision and model versions associated with any new evaluation run.
