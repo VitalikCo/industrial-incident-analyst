@@ -1,0 +1,31 @@
+{
+  "human_qrel_pairs": 969,
+  "ordinal_scale": "0 = not relevant; 1 = partially relevant; 2 = strongly relevant",
+  "duplicate_policy": "minimum judge grade per (retriever, query_id, incident_id)",
+  "systems": {
+    "bm25": {
+      "n_pairs": 264,
+      "metrics": {
+        "exact_agreement": 0.6621212121212121,
+        "weighted_cohens_kappa_linear": 0.470531854249144788,
+        "weighted_cohens_kappa_quadratic": 0.45124313406873138467
+      }
+    },
+    "dense": {
+      "n_pairs": 240,
+      "metrics": {
+        "exact_agreement": 0.7583333333333333,
+        "weighted_cohens_kappa_linear": 0.661385090680245,
+        "weighted_cohens_kappa_quadratic": 0.6201453277139943072
+      }
+    },
+    "hybrid": {
+      "n_pairs": 260,
+      "metrics": {
+        "exact_agreement": 0.77307692307692306,
+        "weighted_cohens_kappa_linear": 0.674661388792376037,
+        "weighted_cohens_kappa_quadratic": 0.634482267125010927
+      }
+    }
+  }
+}
